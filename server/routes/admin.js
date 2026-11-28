@@ -9,12 +9,13 @@ const router = express.Router();
 // Token yok/gecersiz: 401; giris yapmis normal kullanici: 403.
 router.use(requireAuth, requireRole("admin"));
 
-// GET /api/admin/reservations?page=1&status=pending
-// Yoneticiler icin salt-okunur rezervasyon listesi.
+// GET /api/admin/reservations?page=1&status=all&search=ayse
+// Arama, durum filtresi ve sayfalama sunucu tarafinda uygulanir.
 router.get("/reservations", async (req, res) => {
   const page = req.query.page === undefined ? 1 : Number(req.query.page);
   const pageSize = 20;
   const status = req.query.status === undefined ? "all" : req.query.status;
+  const rawSearch = req.query.search === undefined ? "" : req.query.search;
 
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000) {
     return res.status(400).json({
@@ -22,18 +23,46 @@ router.get("/reservations", async (req, res) => {
       message: "Sayfa numarasi pozitif bir tam sayi olmalidir."
     });
   }
-
   if (!["all", "pending", "confirmed", "cancelled"].includes(status)) {
     return res.status(400).json({
       success: false,
       message: "Gecersiz rezervasyon durumu."
     });
   }
+  if (typeof rawSearch !== "string" || rawSearch.trim().length > 100) {
+    return res.status(400).json({
+      success: false,
+      message: "Arama metni en fazla 100 karakter olmalidir."
+    });
+  }
 
+  const search = rawSearch.trim() || null;
   const selectedStatus = status === "all" ? null : status;
   const offset = (page - 1) * pageSize;
 
+  // "4" ve "#4" aramalari tam rezervasyon numarasini da eslestirir.
+  const idText = search?.startsWith("#") ? search.slice(1) : search;
+  const idNumber = /^\d+$/.test(idText || "") ? Number(idText) : null;
+  const searchId = Number.isSafeInteger(idNumber) && idNumber > 0 && idNumber <= 2147483647
+    ? idNumber : null;
+
+  // Parametreli sorgu: kullanici girdisi SQL koduna eklenmez.
+  // strpos kullanimi %, _ gibi karakterlerin joker karaktere donusmesini engeller.
+  const filters = `
+    FROM reservations b
+    JOIN guests g ON g.id = b.guest_id
+    JOIN rooms r ON r.id = b.room_id
+    JOIN room_types rt ON rt.id = r.room_type_id
+    WHERE ($1::text IS NULL OR b.status = $1)
+      AND (
+        $2::text IS NULL
+        OR strpos(lower(g.full_name), lower($2)) > 0
+        OR strpos(lower(g.email), lower($2)) > 0
+        OR ($3::int IS NOT NULL AND b.id = $3)
+      )`;
+
   try {
+    const params = [selectedStatus, search, searchId];
     const [list, counts] = await Promise.all([
       pool.query(
         `SELECT
@@ -48,20 +77,14 @@ router.get("/reservations", async (req, res) => {
            b.total_price,
            b.status,
            b.created_at
-         FROM reservations b
-         JOIN guests g ON g.id = b.guest_id
-         JOIN rooms r ON r.id = b.room_id
-         JOIN room_types rt ON rt.id = r.room_type_id
-         WHERE ($1::text IS NULL OR b.status = $1)
+         ${filters}
          ORDER BY b.created_at DESC, b.id DESC
-         LIMIT $2 OFFSET $3`,
-        [selectedStatus, pageSize, offset]
+         LIMIT $4 OFFSET $5`,
+        [...params, pageSize, offset]
       ),
       pool.query(
-        `SELECT COUNT(*)::int AS total
-         FROM reservations b
-         WHERE ($1::text IS NULL OR b.status = $1)`,
-        [selectedStatus]
+        `SELECT COUNT(*)::int AS total ${filters}`,
+        params
       )
     ]);
 
@@ -72,6 +95,7 @@ router.get("/reservations", async (req, res) => {
       pageSize,
       total,
       totalPages: Math.ceil(total / pageSize),
+      search: search || "",
       reservations: list.rows.map((row) => ({
         id: row.id,
         guestName: row.guest_name,
@@ -87,7 +111,7 @@ router.get("/reservations", async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error("Admin reservations error:", error.message);
+    console.error("Admin reservations search error:", error.message);
     return res.status(500).json({
       success: false,
       message: "Rezervasyon listesi alinamadi."

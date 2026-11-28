@@ -52,6 +52,8 @@ export default function AdminDashboard({ onBack }) {
   const [totalPages, setTotalPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState("all");
+  const [searchInput, setSearchInput] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
@@ -93,13 +95,28 @@ export default function AdminDashboard({ onBack }) {
     }
   }
 
+  // Arama butonuna basinca filtre uygulanir; her aramada ilk sayfaya donulur.
+  function applySearch(event) {
+    event.preventDefault();
+    setPage(1);
+    setDetail(null);
+    setSearchTerm(searchInput.trim());
+  }
+
+  function clearSearch() {
+    setSearchInput("");
+    setSearchTerm("");
+    setPage(1);
+    setDetail(null);
+  }
+
   // Yalnizca yetkili JWT ile verileri getirir.
   useEffect(() => {
     if (!token) return undefined;
     let active = true;
     setLoading(true);
     setError("");
-    const params = new URLSearchParams({ page: String(page), status });
+    const params = new URLSearchParams({ page: String(page), status, search: searchTerm });
 
     Promise.all([
       request(`/api/admin/reservations?${params}`, token),
@@ -125,7 +142,7 @@ export default function AdminDashboard({ onBack }) {
     });
 
     return () => { active = false; };
-  }, [token, page, status, reloadVersion]);
+  }, [token, page, status, searchTerm, reloadVersion]);
 
   async function showDetail(id) {
     setError("");
@@ -236,7 +253,30 @@ export default function AdminDashboard({ onBack }) {
 
           <section className="admin-panel" aria-labelledby="admin-list-title">
             <div className="admin-panel-head">
-              <div><h2 id="admin-list-title">Rezervasyon Listesi</h2><p>{total} kayıt bulundu · Sayfa {page}</p></div>
+              <div>
+                <h2 id="admin-list-title">Rezervasyon Listesi</h2>
+                <p>{total} kayıt bulundu · Sayfa {page}{searchTerm ? ` · Arama: “${searchTerm}”` : ""}</p>
+              </div>
+            </div>
+            <div className="admin-toolbar">
+              <form className="admin-search-form" role="search" onSubmit={applySearch}>
+                <label htmlFor="admin-reservation-search">Misafir, e-posta veya rezervasyon no</label>
+                <div className="admin-search-controls">
+                  <input
+                    id="admin-reservation-search"
+                    type="search"
+                    placeholder="Örn. Zeynep, @gmail.com veya #4"
+                    maxLength={100}
+                    value={searchInput}
+                    onChange={(event) => setSearchInput(event.target.value)}
+                  />
+                  <button type="submit" className="admin-primary">Ara</button>
+                  <button type="button" className="admin-outline"
+                    onClick={clearSearch} disabled={!searchInput && !searchTerm}>
+                    Temizle
+                  </button>
+                </div>
+              </form>
               <label className="admin-filter">Durum filtresi
                 <select value={status} onChange={(event) => {
                   setStatus(event.target.value);
@@ -266,7 +306,7 @@ export default function AdminDashboard({ onBack }) {
                         <td><button type="button" className="admin-details-button" onClick={() => showDetail(item.id)}>Detay</button></td>
                       </tr>
                     ))}
-                    {reservations.length === 0 && <tr><td colSpan={7} className="admin-empty">Bu filtreye uygun rezervasyon bulunamadı.</td></tr>}
+                    {reservations.length === 0 && <tr><td colSpan={7} className="admin-empty">Arama ve filtre kriterlerinize uygun rezervasyon bulunamadı.</td></tr>}
                   </tbody>
                 </table>
               </div>
