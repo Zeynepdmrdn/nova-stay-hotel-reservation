@@ -1,0 +1,123 @@
+const express = require("express");
+const pool = require("../db");
+const requireAuth = require("../middleware/requireAuth");
+const requireRole = require("../middleware/requireRole");
+
+const router = express.Router();
+
+// Bu router'daki TUM endpoint'ler JWT + veritabanindan admin rolu ister.
+// Token yok/gecersiz: 401; giris yapmis normal kullanici: 403.
+router.use(requireAuth, requireRole("admin"));
+
+// GET /api/admin/reservations?page=1&status=pending
+// Yoneticiler icin salt-okunur rezervasyon listesi.
+router.get("/reservations", async (req, res) => {
+  const page = req.query.page === undefined ? 1 : Number(req.query.page);
+  const pageSize = 20;
+  const status = req.query.status === undefined ? "all" : req.query.status;
+
+  if (!Number.isSafeInteger(page) || page < 1 || page > 100000) {
+    return res.status(400).json({
+      success: false,
+      message: "Sayfa numarasi pozitif bir tam sayi olmalidir."
+    });
+  }
+
+  if (!["all", "pending", "confirmed", "cancelled"].includes(status)) {
+    return res.status(400).json({
+      success: false,
+      message: "Gecersiz rezervasyon durumu."
+    });
+  }
+
+  const selectedStatus = status === "all" ? null : status;
+  const offset = (page - 1) * pageSize;
+
+  try {
+    const [list, counts] = await Promise.all([
+      pool.query(
+        `SELECT
+           b.id,
+           g.full_name AS guest_name,
+           g.email AS guest_email,
+           g.phone AS guest_phone,
+           r.room_number,
+           rt.name AS room_type,
+           b.check_in,
+           b.check_out,
+           b.total_price,
+           b.status,
+           b.created_at
+         FROM reservations b
+         JOIN guests g ON g.id = b.guest_id
+         JOIN rooms r ON r.id = b.room_id
+         JOIN room_types rt ON rt.id = r.room_type_id
+         WHERE ($1::text IS NULL OR b.status = $1)
+         ORDER BY b.created_at DESC, b.id DESC
+         LIMIT $2 OFFSET $3`,
+        [selectedStatus, pageSize, offset]
+      ),
+      pool.query(
+        `SELECT COUNT(*)::int AS total
+         FROM reservations b
+         WHERE ($1::text IS NULL OR b.status = $1)`,
+        [selectedStatus]
+      )
+    ]);
+
+    const total = counts.rows[0].total;
+    return res.status(200).json({
+      success: true,
+      page,
+      pageSize,
+      total,
+      totalPages: Math.ceil(total / pageSize),
+      reservations: list.rows.map((row) => ({
+        id: row.id,
+        guestName: row.guest_name,
+        guestEmail: row.guest_email,
+        guestPhone: row.guest_phone,
+        roomNumber: row.room_number,
+        roomType: row.room_type,
+        checkIn: row.check_in,
+        checkOut: row.check_out,
+        totalPrice: Number(row.total_price),
+        status: row.status,
+        createdAt: row.created_at
+      }))
+    });
+  } catch (error) {
+    console.error("Admin reservations error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Rezervasyon listesi alinamadi."
+    });
+  }
+});
+
+// GET /api/admin/summary - Yonetici paneli icin durum sayilari
+router.get("/summary", async (_req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+         COUNT(*)::int AS total,
+         COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+         COUNT(*) FILTER (WHERE status = 'confirmed')::int AS confirmed,
+         COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
+       FROM reservations`
+    );
+
+    return res.status(200).json({
+      success: true,
+      ...result.rows[0]
+    });
+  } catch (error) {
+    console.error("Admin summary error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Yonetici ozeti alinamadi."
+    });
+  }
+});
+
+module.exports = router;
