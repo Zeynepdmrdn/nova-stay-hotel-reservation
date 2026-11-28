@@ -1,0 +1,64 @@
+/* NOVA STAY — rezervasyon ozeti ve demo odeme secimi */
+.checkout-panel {
+  width: min(1050px, 100%);
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 44px);
+  border-radius: 24px;
+  background: #fcfbf8;
+  color: #262b28;
+  box-shadow: 0 20px 70px rgba(21, 38, 28, 0.12);
+}
+.checkout-heading { margin-bottom: 26px; }
+.checkout-heading h2 { margin: 8px 0 10px; color: #1f3028; }
+.checkout-heading > p:last-child { color: #65716b; }
+.checkout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.checkout-card {
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid #e5e8df;
+  border-radius: 18px;
+  background: #fff;
+  min-width: 0;
+}
+.checkout-card h3 { margin: 0 0 20px; color: #253b30; font-size: 1.2rem; }
+.checkout-detail {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 16px; padding: 10px 0; font-size: 0.95rem;
+}
+.checkout-detail span { color: #65716b; }
+.checkout-detail strong { text-align: right; overflow-wrap: anywhere; }
+.checkout-divider { border-top: 1px solid #e6e8e2; margin: 13px 0; }
+.checkout-total {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 12px; padding: 22px 0 6px;
+  color: #254c3a; font-weight: 700;
+}
+.checkout-total strong { font-size: clamp(1.3rem, 3vw, 1.8rem); }
+.checkout-hint, .checkout-disclaimer, .checkout-subtitle {
+  color: #68756e; font-size: 0.83rem; line-height: 1.6;
+}
+.checkout-hint { margin: 12px 0 0; }
+.checkout-subtitle { margin: -7px 0 18px; }
+.checkout-payment-form { display: flex; flex-direction: column; gap: 12px; }
+.checkout-option {
+  display: flex; align-items: flex-start; gap: 12px; padding: 16px;
+  border: 1px solid #e1e5df; border-radius: 13px;
+  background: #fff; cursor: pointer; transition: background 0.2s, border-color 0.2s;
+}
+.checkout-option.is-selected { border-color: #367357; background: #f1f8f2; }
+.checkout-option input { accent-color: #367357; margin-top: 3px; flex: 0 0 auto; }
+.checkout-option span { display: flex; flex-direction: column; gap: 5px; }
+.checkout-option strong { font-weight: 700; color: #253b30; }
+.checkout-option small { color: #69736e; line-height: 1.45; }
+.checkout-disclaimer { margin: 4px 0; }
+.checkout-submit { width: 100%; margin-top: 4px; }
+.checkout-back {
+  display: inline-flex; margin-top: 18px; padding: 8px 0;
+  border: 0; background: transparent; color: #416f55;
+  font-weight: 600; cursor: pointer; text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.checkout-back:disabled { opacity: 0.5; cursor: wait; }
+@media (max-width: 740px) {
+  .checkout-grid { grid-template-columns: 1fr; }
+  .checkout-card { padding: 20px; }
+}

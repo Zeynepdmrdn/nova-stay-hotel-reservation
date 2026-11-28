@@ -1,7 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
+import "./Checkout.css";
 
 const API_URL = "http://localhost:3001";
+
+const money = (amount) =>
+  Number(amount).toLocaleString("tr-TR", {
+    style: "currency",
+    currency: "TRY",
+    maximumFractionDigits: 0
+  });
+
+// UTC kullanarak yaz/kis saati degisimlerinden etkilenmeyen gece sayisi.
+function countNights(checkIn, checkOut) {
+  if (!checkIn || !checkOut) return 0;
+  const start = Date.parse(`${checkIn}T00:00:00Z`);
+  const end = Date.parse(`${checkOut}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return 0;
+  return Math.max(0, Math.round((end - start) / 86_400_000));
+}
+
+function displayDate(value) {
+  if (!value) return "-";
+  return new Date(`${value}T12:00:00`).toLocaleDateString("tr-TR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
+}
 
 function App() {
   // Oda verileri
@@ -28,6 +54,8 @@ function App() {
   // Rezervasyon durumları
   const [submitting, setSubmitting] = useState(false);
   const [bookingStatus, setBookingStatus] = useState(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("hotel");
 
   const todayDate = new Date();
   const today = [
@@ -74,21 +102,23 @@ function App() {
     return () => controller.abort();
   }, []);
 
-  // Oda seçildiğinde rezervasyon formuna git
+  // Oda secildiginde veya ozet asamasina gecildiginde ilgili bolume git.
   useEffect(() => {
     if (selectedRoom) {
-      document.getElementById("reservation-form")
-        ?.scrollIntoView({
-          behavior: "smooth",
-          block: "start"
-        });
+      document.getElementById("reservation-form")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
     }
-  }, [selectedRoom]);
+  }, [selectedRoom, checkoutOpen]);
 
   // Kişi kapasitesine ve arama sonucuna göre odaları göster
   const filteredRooms = (availableRooms ?? rooms).filter(
     (room) => room.capacity >= Number(guests)
   );
+  const nights = countNights(checkIn, checkOut);
+  const nightlyPrice = Number(selectedRoom?.price ?? 0);
+  const totalPrice = nightlyPrice * nights;
 
   // Arama kriteri değişirse önceki müsaitlik sonuçlarını geçersiz kıl
   function resetAvailability() {
@@ -97,6 +127,8 @@ function App() {
     setAvailableRooms(null);
     setSelectedRoom(null);
     setBookingStatus(null);
+    setCheckoutOpen(false);
+    setPaymentMethod("hotel");
     setMessage("");
   }
 
@@ -120,6 +152,7 @@ function App() {
     setAvailableRooms(null);
     setSelectedRoom(null);
     setBookingStatus(null);
+    setCheckoutOpen(false);
 
     try {
       const params = new URLSearchParams({
@@ -167,14 +200,40 @@ function App() {
     if (availableRooms === null || searching) return;
     setSelectedRoom(room);
     setBookingStatus(null);
+    setCheckoutOpen(false);
+    setPaymentMethod("hotel");
     setMessage("");
+  }
+
+  // Once misafir bilgilerini kontrol edip ozet sayfasini goster.
+  function prepareCheckout(event) {
+    event.preventDefault();
+
+    if (!selectedRoom || availableRooms === null) return;
+    if (!checkIn || !checkOut || checkIn < today || nights < 1) {
+      setBookingStatus({
+        type: "error",
+        message: "Lütfen geçerli konaklama tarihleri seçiniz."
+      });
+      return;
+    }
+    if (Number(guests) > Number(selectedRoom.capacity)) {
+      setBookingStatus({
+        type: "error",
+        message: "Seçilen oda kişi sayısına uygun değil."
+      });
+      return;
+    }
+
+    setBookingStatus(null);
+    setCheckoutOpen(true);
   }
 
   // Rezervasyonu backend'e gönder
   async function createReservation(event) {
     event.preventDefault();
 
-    if (!selectedRoom || availableRooms === null) return;
+    if (!selectedRoom || availableRooms === null || !checkoutOpen || submitting) return;
 
     if (
       !checkIn ||
@@ -231,15 +290,12 @@ function App() {
         type: "success",
         message:
           `Rezervasyon #${data.reservationId} oluşturuldu! ` +
-          `Oda: ${data.roomNumber} | ` +
-          `Toplam: ${Number(data.totalPrice).toLocaleString("tr-TR")} TL. ` +
-          "Rezervasyonunuz onay bekliyor."
+          `Oda: ${data.roomNumber} | Toplam: ${money(data.totalPrice)}. ` +
+          "Rezervasyonunuz onay bekliyor. " +
+          "Bu ekranda herhangi bir ödeme alınmadı."
       });
 
-      setGuestName("");
-      setEmail("");
-      setPhone("");
-      // Yeni rezervasyon için tarih müsaitliği tekrar kontrol edilmeli.
+      // Ayni tarihler icin yeniden arama yapilmadan rezervasyon tekrarlanmasin.
       setAvailableRooms(null);
 
     } catch (err) {
@@ -420,100 +476,187 @@ function App() {
         )}
       </section>
 
-      {/* Gerçek rezervasyon formu */}
+      {/* Misafir bilgileri ve odeme secimi adimlari */}
       {selectedRoom && (
-        <section
-          className="reservation-section"
-          id="reservation-form"
-        >
-          <div className="reservation-panel">
-
-            <p className="section-label">
-              REZERVASYON
-            </p>
-
-            <h2>Rezervasyonunuzu Tamamlayın</h2>
-
-            <p className="selected-room-text">
-              Seçilen oda: <strong>{selectedRoom.name}</strong>
-            </p>
-
-            <p className="reservation-dates">
-              {checkIn && checkOut
-                ? `${checkIn} — ${checkOut}`
-                : "Lütfen üst bölümden tarih seçiniz."}
-            </p>
-
-            <form
-              className="reservation-fields"
-              onSubmit={createReservation}
-            >
-              <div className="form-field">
-                <label htmlFor="full-name">Ad Soyad</label>
-                <input
-                  id="full-name"
-                  type="text"
-                  placeholder="Adınız ve soyadınız"
-                  value={guestName}
-                  onChange={(e) =>
-                    setGuestName(e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="email">E-posta</label>
-                <input
-                  id="email"
-                  type="email"
-                  placeholder="ornek@email.com"
-                  value={email}
-                  onChange={(e) =>
-                    setEmail(e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="phone">Telefon</label>
-                <input
-                  id="phone"
-                  type="tel"
-                  placeholder="05XX XXX XX XX"
-                  value={phone}
-                  onChange={(e) =>
-                    setPhone(e.target.value)
-                  }
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="search-button reservation-submit"
-                disabled={submitting || bookingStatus?.type === "success"}
-              >
-                {submitting
-                  ? "Rezervasyon Oluşturuluyor..."
-                  : "Rezervasyonu Tamamla"}
-              </button>
-            </form>
-
-            {bookingStatus && (
-              <p
-                role="status"
-                className={
-                  bookingStatus.type === "success"
-                    ? "booking-success"
-                    : "booking-error"
-                }
-              >
-                {bookingStatus.message}
+        <section className="reservation-section" id="reservation-form">
+          {!checkoutOpen ? (
+            <div className="reservation-panel">
+              <p className="section-label">ADIM 1 / 2 — MİSAFİR BİLGİLERİ</p>
+              <h2>Rezervasyonunuzu Tamamlayın</h2>
+              <p className="selected-room-text">
+                Seçilen oda: <strong>{selectedRoom.name}</strong>
               </p>
-            )}
+              <p className="reservation-dates">
+                {displayDate(checkIn)} — {displayDate(checkOut)} · {nights} gece
+              </p>
 
-          </div>
+              <form className="reservation-fields" onSubmit={prepareCheckout}>
+                <div className="form-field">
+                  <label htmlFor="full-name">Ad Soyad</label>
+                  <input
+                    id="full-name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Adınız ve soyadınız"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="email">E-posta</label>
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="ornek@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="phone">Telefon</label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="05XX XXX XX XX"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </div>
+                <button type="submit" className="search-button reservation-submit">
+                  Özete ve Ödeme Seçimine Geç
+                </button>
+              </form>
+
+              {bookingStatus?.type === "error" && (
+                <p role="alert" className="booking-error">
+                  {bookingStatus.message}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="checkout-panel">
+              <div className="checkout-heading">
+                <p className="section-label">ADIM 2 / 2 — REZERVASYON ÖZETİ</p>
+                <h2>Konaklamanızı Onaylayın</h2>
+                <p>Bilgileri kontrol edin ve ödeme tercihinizi seçin.</p>
+              </div>
+
+              <div className="checkout-grid">
+                <div className="checkout-card">
+                  <h3>Konaklama Özeti</h3>
+                  <div className="checkout-detail">
+                    <span>Oda tipi</span><strong>{selectedRoom.name}</strong>
+                  </div>
+                  <div className="checkout-detail">
+                    <span>Giriş</span><strong>{displayDate(checkIn)}</strong>
+                  </div>
+                  <div className="checkout-detail">
+                    <span>Çıkış</span><strong>{displayDate(checkOut)}</strong>
+                  </div>
+                  <div className="checkout-detail">
+                    <span>Misafir</span><strong>{guests} kişi</strong>
+                  </div>
+                  <div className="checkout-detail">
+                    <span>Rezervasyon sahibi</span><strong>{guestName}</strong>
+                  </div>
+                  <div className="checkout-divider" />
+                  <div className="checkout-detail">
+                    <span>Gecelik ücret</span><strong>{money(nightlyPrice)}</strong>
+                  </div>
+                  <div className="checkout-detail">
+                    <span>Konaklama</span><strong>{nights} gece</strong>
+                  </div>
+                  <div className="checkout-total">
+                    <span>Toplam tutar</span>
+                    <strong>{money(totalPrice)}</strong>
+                  </div>
+                  <p className="checkout-hint">
+                    Nihai rezervasyon tutarı sunucu tarafından hesaplanır.
+                  </p>
+                </div>
+
+                <div className="checkout-card">
+                  <h3>Ödeme Tercihi</h3>
+                  <p className="checkout-subtitle">
+                    Bu aşama bir eğitim projesi demosudur. Gerçek ödeme alınmaz.
+                  </p>
+
+                  <form className="checkout-payment-form" onSubmit={createReservation}>
+                    <label className={`checkout-option ${paymentMethod === "hotel" ? "is-selected" : ""}`}>
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="hotel"
+                        checked={paymentMethod === "hotel"}
+                        disabled={bookingStatus?.type === "success"}
+                        onChange={() => setPaymentMethod("hotel")}
+                      />
+                      <span>
+                        <strong>Otelde Öde</strong>
+                        <small>Rezervasyonu oluştur, ödemeyi otelde yap.</small>
+                      </span>
+                    </label>
+                    <label className={`checkout-option ${paymentMethod === "demo" ? "is-selected" : ""}`}>
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="demo"
+                        checked={paymentMethod === "demo"}
+                        disabled={bookingStatus?.type === "success"}
+                        onChange={() => setPaymentMethod("demo")}
+                      />
+                      <span>
+                        <strong>Online Ödeme (Demo)</strong>
+                        <small>Kart bilgisi alınmaz, para çekilmez.</small>
+                      </span>
+                    </label>
+
+                    <p className="checkout-disclaimer">
+                      Ödeme tercihi şimdilik yalnızca arayüzde gösterilir;
+                      veritabanına kaydedilmez. Online ödeme gerçek bir işlem değildir.
+                    </p>
+
+                    {bookingStatus?.type !== "success" && (
+                      <button
+                        type="submit"
+                        className="search-button checkout-submit"
+                        disabled={submitting}
+                      >
+                        {submitting ? "Rezervasyon Oluşturuluyor..." : "Rezervasyonu Onayla"}
+                      </button>
+                    )}
+                  </form>
+
+                  {bookingStatus && (
+                    <p
+                      role={bookingStatus.type === "error" ? "alert" : "status"}
+                      className={bookingStatus.type === "success" ? "booking-success" : "booking-error"}
+                    >
+                      {bookingStatus.message}
+                    </p>
+                  )}
+
+                  {bookingStatus?.type !== "success" && (
+                    <button
+                      type="button"
+                      className="checkout-back"
+                      disabled={submitting}
+                      onClick={() => {
+                        setCheckoutOpen(false);
+                        setBookingStatus(null);
+                      }}
+                    >
+                      ← Misafir Bilgilerini Düzenle
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
