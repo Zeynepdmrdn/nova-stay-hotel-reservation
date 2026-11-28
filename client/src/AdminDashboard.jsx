@@ -1,0 +1,304 @@
+import { useEffect, useState } from "react";
+import "./AdminDashboard.css";
+
+const API_URL = "http://localhost:3001";
+
+const formatMoney = (value) =>
+  Number(value ?? 0).toLocaleString("tr-TR", {
+    style: "currency", currency: "TRY", maximumFractionDigits: 0
+  });
+
+function formatDate(value) {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? "—"
+    : parsed.toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+const statusText = { pending: "Onay bekliyor", confirmed: "Onaylandı", cancelled: "İptal edildi" };
+
+async function request(path, token, options = {}) {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers
+    }
+  });
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message || `Sunucu hatası (HTTP ${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export default function AdminDashboard({ onBack }) {
+  // JWT yalnizca React state'inde bulunur; localStorage'a yazilmaz.
+  const [token, setToken] = useState("");
+  const [adminName, setAdminName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
+  const [loginError, setLoginError] = useState("");
+
+  const [summary, setSummary] = useState(null);
+  const [reservations, setReservations] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [status, setStatus] = useState("all");
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [reloadVersion, setReloadVersion] = useState(0);
+
+  function logOut(message = "") {
+    setToken("");
+    setAdminName("");
+    setPassword("");
+    setDetail(null);
+    setSummary(null);
+    setReservations([]);
+    setLoginError(message);
+  }
+
+  async function login(event) {
+    event.preventDefault();
+    setSigningIn(true);
+    setLoginError("");
+    try {
+      const data = await request("/api/auth/login", "", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim(), password })
+      });
+      if (data.user?.role !== "admin") {
+        setLoginError("Bu hesap yönetici yetkisine sahip değil.");
+        return;
+      }
+      setPassword("");
+      setAdminName(data.user.fullName || data.user.email);
+      setToken(data.token);
+      setPage(1);
+    } catch (err) {
+      setLoginError(err.message || "Giriş başarısız.");
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  // Yalnizca yetkili JWT ile verileri getirir.
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    setLoading(true);
+    setError("");
+    const params = new URLSearchParams({ page: String(page), status });
+
+    Promise.all([
+      request(`/api/admin/reservations?${params}`, token),
+      request("/api/admin/summary", token)
+    ]).then(([list, stats]) => {
+      if (!active) return;
+      setReservations(list.reservations || []);
+      setTotal(list.total || 0);
+      setTotalPages(list.totalPages || 0);
+      setSummary(stats);
+      if (list.totalPages && page > list.totalPages) {
+        setPage(list.totalPages);
+      }
+    }).catch((err) => {
+      if (!active) return;
+      if ([401, 403].includes(err.status)) {
+        logOut(err.message);
+      } else {
+        setError(err.message || "Rezervasyonlar yüklenemedi.");
+      }
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => { active = false; };
+  }, [token, page, status, reloadVersion]);
+
+  async function showDetail(id) {
+    setError("");
+    setNotice("");
+    try {
+      const data = await request(`/api/admin/reservations/${id}`, token);
+      setDetail(data.reservation);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function changeStatus(nextStatus) {
+    if (!detail || actionLoading) return;
+    if (nextStatus === "cancelled" &&
+        !window.confirm(`#${detail.id} numaralı rezervasyonu iptal etmek istiyor musunuz?`)) return;
+
+    setActionLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      const data = await request(`/api/admin/reservations/${detail.id}/status`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus })
+      });
+      setDetail((old) => old && { ...old, status: data.reservation.status });
+      setNotice(`Rezervasyon #${detail.id}: ${statusText[nextStatus]}.`);
+      setReloadVersion((value) => value + 1);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function deleteReservation() {
+    if (!detail || detail.status !== "cancelled" || actionLoading) return;
+    if (!window.confirm(`#${detail.id} numaralı İPTAL EDİLMİŞ rezervasyonu kalıcı olarak silmek istiyor musunuz?`)) return;
+
+    setActionLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(`/api/admin/reservations/${detail.id}`, token, { method: "DELETE" });
+      setNotice(`Rezervasyon #${detail.id} silindi.`);
+      setDetail(null);
+      setReloadVersion((value) => value + 1);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  return (
+    <div className="admin-page">
+      <header className="admin-header">
+        <div className="admin-brand">NOVA<span>STAY</span><small>YÖNETİM</small></div>
+        <div className="admin-header-actions">
+          {token && <button type="button" className="admin-link-button" onClick={() => logOut()}>Çıkış Yap</button>}
+          <button type="button" className="admin-link-button" onClick={onBack}>← Otel Sitesine Dön</button>
+        </div>
+      </header>
+
+      {!token ? (
+        <main className="admin-login-layout">
+          <section className="admin-login-card" aria-labelledby="admin-login-title">
+            <p className="admin-eyebrow">PERSONEL GİRİŞİ</p>
+            <h1 id="admin-login-title">Yönetici Paneli</h1>
+            <p>Rezervasyonları yönetmek için yönetici hesabınızla giriş yapın.</p>
+            <form onSubmit={login} className="admin-login-form">
+              <label htmlFor="admin-email">E-posta</label>
+              <input id="admin-email" type="email" autoComplete="username" value={email}
+                onChange={(event) => setEmail(event.target.value)} required placeholder="yonetici@ornek.com" />
+              <label htmlFor="admin-password">Şifre</label>
+              <input id="admin-password" type="password" autoComplete="current-password" value={password}
+                onChange={(event) => setPassword(event.target.value)} required />
+              {loginError && <p role="alert" className="admin-error">{loginError}</p>}
+              <button className="admin-primary" type="submit" disabled={signingIn}>
+                {signingIn ? "Giriş yapılıyor..." : "Giriş Yap"}
+              </button>
+            </form>
+            <p className="admin-security-note">Yalnızca <strong>admin</strong> rolündeki kullanıcılar erişebilir. Oturum anahtarı tarayıcıda kalıcı saklanmaz.</p>
+          </section>
+        </main>
+      ) : (
+        <main className="admin-main">
+          <div className="admin-intro">
+            <div>
+              <p className="admin-eyebrow">NOVA STAY / PANEL</p>
+              <h1>Rezervasyon Yönetimi</h1>
+              <p>Hoş geldiniz, {adminName}. Rezervasyonları buradan takip edebilirsiniz.</p>
+            </div>
+            <button type="button" className="admin-outline" onClick={() => setReloadVersion((x) => x + 1)}>
+              Listeyi Yenile
+            </button>
+          </div>
+
+          <div className="admin-stats" aria-label="Rezervasyon istatistikleri">
+            <div className="admin-stat"><span>Toplam rezervasyon</span><strong>{summary?.total ?? "—"}</strong></div>
+            <div className="admin-stat"><span>Onay bekleyen</span><strong>{summary?.pending ?? "—"}</strong></div>
+            <div className="admin-stat"><span>Onaylanan</span><strong>{summary?.confirmed ?? "—"}</strong></div>
+            <div className="admin-stat"><span>İptal edilen</span><strong>{summary?.cancelled ?? "—"}</strong></div>
+          </div>
+
+          {notice && <p className="admin-notice" role="status">{notice}</p>}
+          {error && <p className="admin-error" role="alert">{error}</p>}
+
+          <section className="admin-panel" aria-labelledby="admin-list-title">
+            <div className="admin-panel-head">
+              <div><h2 id="admin-list-title">Rezervasyon Listesi</h2><p>{total} kayıt bulundu · Sayfa {page}</p></div>
+              <label className="admin-filter">Durum filtresi
+                <select value={status} onChange={(event) => {
+                  setStatus(event.target.value);
+                  setPage(1);
+                  setDetail(null);
+                }}>
+                  <option value="all">Tümü</option>
+                  <option value="pending">Onay bekleyen</option>
+                  <option value="confirmed">Onaylanan</option>
+                  <option value="cancelled">İptal edilen</option>
+                </select>
+              </label>
+            </div>
+            {loading ? <p className="admin-empty">Rezervasyonlar yükleniyor...</p> : (
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead><tr><th>No</th><th>Misafir</th><th>Oda</th><th>Konaklama</th><th>Tutar</th><th>Durum</th><th>İşlem</th></tr></thead>
+                  <tbody>
+                    {reservations.map((item) => (
+                      <tr key={item.id}>
+                        <td>#{item.id}</td>
+                        <td><strong>{item.guestName}</strong><small>{item.guestEmail}</small></td>
+                        <td>{item.roomType}<small>Oda {item.roomNumber}</small></td>
+                        <td>{formatDate(item.checkIn)}<small>{formatDate(item.checkOut)} çıkış</small></td>
+                        <td>{formatMoney(item.totalPrice)}</td>
+                        <td><span className={`admin-status admin-status-${item.status}`}>{statusText[item.status] ?? item.status}</span></td>
+                        <td><button type="button" className="admin-details-button" onClick={() => showDetail(item.id)}>Detay</button></td>
+                      </tr>
+                    ))}
+                    {reservations.length === 0 && <tr><td colSpan={7} className="admin-empty">Bu filtreye uygun rezervasyon bulunamadı.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="admin-pagination">
+              <button type="button" className="admin-outline" disabled={page <= 1 || loading} onClick={() => setPage((x) => x - 1)}>← Önceki</button>
+              <span>Sayfa {page} / {Math.max(totalPages, 1)}</span>
+              <button type="button" className="admin-outline" disabled={page >= totalPages || loading} onClick={() => setPage((x) => x + 1)}>Sonraki →</button>
+            </div>
+          </section>
+
+          {detail && <section className="admin-panel admin-detail" aria-labelledby="admin-detail-title">
+            <div className="admin-panel-head">
+              <div><p className="admin-eyebrow">REZERVASYON DETAYI</p><h2 id="admin-detail-title">#{detail.id} · {detail.guestName}</h2></div>
+              <button type="button" className="admin-outline" onClick={() => setDetail(null)}>Kapat</button>
+            </div>
+            <div className="admin-detail-grid">
+              <p><span>E-posta</span><strong>{detail.guestEmail}</strong></p>
+              <p><span>Telefon</span><strong>{detail.guestPhone || "Belirtilmedi"}</strong></p>
+              <p><span>Oda</span><strong>{detail.roomType} · {detail.roomNumber}</strong></p>
+              <p><span>Giriş / Çıkış</span><strong>{formatDate(detail.checkIn)} – {formatDate(detail.checkOut)}</strong></p>
+              <p><span>Toplam</span><strong>{formatMoney(detail.totalPrice)}</strong></p>
+              <p><span>Durum</span><strong>{statusText[detail.status] || detail.status}</strong></p>
+            </div>
+            <div className="admin-detail-actions">
+              {detail.status === "pending" && <button type="button" className="admin-primary" disabled={actionLoading} onClick={() => changeStatus("confirmed")}>Rezervasyonu Onayla</button>}
+              {detail.status !== "cancelled" && <button type="button" className="admin-outline admin-danger" disabled={actionLoading} onClick={() => changeStatus("cancelled")}>Rezervasyonu İptal Et</button>}
+              {detail.status === "cancelled" && <button type="button" className="admin-outline admin-danger" disabled={actionLoading} onClick={deleteReservation}>İptal Edilmiş Kaydı Sil</button>}
+            </div>
+          </section>}
+        </main>
+      )}
+    </div>
+  );
+}

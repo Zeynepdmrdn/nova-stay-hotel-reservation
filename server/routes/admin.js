@@ -120,4 +120,127 @@ router.get("/summary", async (_req, res) => {
   }
 });
 
+// GET /api/admin/reservations/:id - tek rezervasyonun detaylari
+router.get("/reservations/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ success: false, message: "Gecersiz rezervasyon numarasi." });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT b.id, g.full_name AS guest_name, g.email AS guest_email,
+              g.phone AS guest_phone, r.room_number, rt.name AS room_type,
+              b.check_in, b.check_out, b.total_price, b.status, b.created_at
+       FROM reservations b
+       JOIN guests g ON g.id = b.guest_id
+       JOIN rooms r ON r.id = b.room_id
+       JOIN room_types rt ON rt.id = r.room_type_id
+       WHERE b.id = $1`,
+      [id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Rezervasyon bulunamadi." });
+    }
+    const row = result.rows[0];
+    return res.status(200).json({
+      success: true,
+      reservation: {
+        id: row.id, guestName: row.guest_name, guestEmail: row.guest_email,
+        guestPhone: row.guest_phone, roomNumber: row.room_number,
+        roomType: row.room_type, checkIn: row.check_in,
+        checkOut: row.check_out, totalPrice: Number(row.total_price),
+        status: row.status, createdAt: row.created_at
+      }
+    });
+  } catch (error) {
+    console.error("Admin reservation detail error:", error.message);
+    return res.status(500).json({ success: false, message: "Rezervasyon detayi alinamadi." });
+  }
+});
+
+// PATCH /api/admin/reservations/:id/status - onay veya iptal
+router.patch("/reservations/:id/status", async (req, res) => {
+  const id = Number(req.params.id);
+  const status = req.body?.status;
+
+  if (!Number.isSafeInteger(id) || id <= 0 ||
+      !["confirmed", "cancelled"].includes(status)) {
+    return res.status(400).json({
+      success: false,
+      message: "Gecerli rezervasyon numarasi ve confirmed/cancelled durumu giriniz."
+    });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    const found = await client.query(
+      "SELECT id, status FROM reservations WHERE id = $1 FOR UPDATE",
+      [id]
+    );
+    if (found.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "Rezervasyon bulunamadi." });
+    }
+
+    const current = found.rows[0].status;
+    // Iptal edilmis rezervasyon tekrar onaylanamaz; oda baskasina verilmis olabilir.
+    if (current === "cancelled" && status === "confirmed") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        success: false,
+        message: "Iptal edilen rezervasyon yeniden onaylanamaz. Yeni rezervasyon olusturun."
+      });
+    }
+
+    const updated = await client.query(
+      `UPDATE reservations SET status = $2
+       WHERE id = $1 RETURNING id, status`,
+      [id, status]
+    );
+    await client.query("COMMIT");
+    return res.status(200).json({ success: true, reservation: updated.rows[0] });
+  } catch (error) {
+    if (client) {
+      try { await client.query("ROLLBACK"); } catch (_) { /* baglanti zaten kapanmis olabilir */ }
+    }
+    console.error("Admin reservation update error:", error.message);
+    return res.status(500).json({ success: false, message: "Rezervasyon guncellenemedi." });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+// DELETE /api/admin/reservations/:id - yalnizca iptal edilmis kayit silinebilir
+router.delete("/reservations/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ success: false, message: "Gecersiz rezervasyon numarasi." });
+  }
+
+  try {
+    const deleted = await pool.query(
+      "DELETE FROM reservations WHERE id = $1 AND status = 'cancelled' RETURNING id",
+      [id]
+    );
+    if (deleted.rowCount === 1) {
+      return res.status(204).end();
+    }
+    const found = await pool.query("SELECT status FROM reservations WHERE id = $1", [id]);
+    if (found.rowCount === 0) {
+      return res.status(404).json({ success: false, message: "Rezervasyon bulunamadi." });
+    }
+    return res.status(409).json({
+      success: false,
+      message: "Silmek icin rezervasyonu once iptal etmelisiniz."
+    });
+  } catch (error) {
+    console.error("Admin reservation delete error:", error.message);
+    return res.status(500).json({ success: false, message: "Rezervasyon silinemedi." });
+  }
+});
+
 module.exports = router;

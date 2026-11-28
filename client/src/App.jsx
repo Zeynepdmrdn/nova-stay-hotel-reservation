@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import "./Checkout.css";
+import AdminDashboard from "./AdminDashboard";
 
 const API_URL = "http://localhost:3001";
 
@@ -30,6 +31,7 @@ function displayDate(value) {
 }
 
 function App() {
+  const [adminOpen, setAdminOpen] = useState(false);
   // Oda verileri
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -308,6 +310,13 @@ function App() {
     }
   }
 
+  if (adminOpen) {
+    return <AdminDashboard onBack={() => {
+      setAdminOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }} />;
+  }
+
   return (
     <div className="app">
 
@@ -321,6 +330,11 @@ function App() {
           <a href="#home">Ana Sayfa</a>
           <a href="#rooms">Odalarımız</a>
           <a href="#about">Hakkımızda</a>
+          <a href="#admin" onClick={(event) => {
+            event.preventDefault();
+            setAdminOpen(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}>Yönetim</a>
         </nav>
 
         <a href="#booking" className="nav-button">
