@@ -8,6 +8,7 @@ const PORT = 3001;
 
 app.use(cors());
 app.use(express.json());
+app.use("/api/auth", require("./routes/auth"));
 
 // 1. Backend kontrolü
 app.get("/api/health", (req, res) => {
