@@ -1,0 +1,54 @@
+/* NOVA STAY - Musteri Rezervasyonlarim */
+.ns-my-page { min-height:100vh; background:#f6f3ee; color:#263b32; font-family:inherit; }
+.ns-my-page * { box-sizing:border-box; }
+.ns-my-shell { max-width:1140px; padding:24px 28px 70px; margin:auto; }
+.ns-my-header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 0 32px; }
+.ns-my-brand { background:none; border:0; padding:0; font-size:25px; font-weight:800; letter-spacing:2px; color:#233b35; cursor:pointer; }
+.ns-my-brand span { color:#ab8950; }
+.ns-my-back { color:#305746; background:#fff; border:1px solid #dce1d8; border-radius:9px; padding:10px 14px; cursor:pointer; font:inherit; font-size:13px; }
+.ns-my-hero { background:linear-gradient(135deg,#12382d,#255241); color:white; border-radius:20px; padding:38px 42px; display:flex; justify-content:space-between; align-items:center; gap:20px; }
+.ns-my-kicker { color:#dcc18d; font-size:11px; letter-spacing:2.3px; font-weight:700; }
+.ns-my-hero h1 { margin:10px 0; color:white; font-size:clamp(28px,3vw,40px); }
+.ns-my-hero p:last-child { color:#d7e7dd; margin-bottom:0; }
+.ns-my-hero button { background:rgba(255,255,255,.14); color:white; border:1px solid rgba(255,255,255,.35); border-radius:9px; padding:11px 18px; font:inherit; cursor:pointer; white-space:nowrap; }
+.ns-my-hero button:disabled { opacity:.5; }
+.ns-my-state,.ns-my-error { padding:18px 20px; margin-top:22px; border-radius:10px; }
+.ns-my-state { background:#fff; color:#65766b; }
+.ns-my-error { background:#fff0ec; color:#943d31; border:1px solid #f1c7bd; }
+.ns-my-count { margin:27px 0 15px; font-size:13px; color:#6d7b73; }
+.ns-my-card { background:white; border:1px solid #e4e5dc; border-radius:15px; margin-bottom:14px; overflow:hidden; box-shadow:0 8px 28px rgba(20,40,29,.035); }
+.ns-my-card-main { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:24px 26px 18px; }
+.ns-my-id { font-size:11px; font-weight:750; letter-spacing:1px; color:#a2834f; margin:0 0 7px; }
+.ns-my-card h2 { font-size:21px; margin:0 0 7px; color:#203d30; }
+.ns-my-dates { font-size:13px; margin:0; color:#6e7b71; }
+.ns-my-right { display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
+.ns-my-right strong { font-size:19px; color:#183d2e; white-space:nowrap; }
+.ns-my-status { font-size:11px; font-weight:750; padding:7px 11px; border-radius:100px; white-space:nowrap; }
+.ns-my-status.pending { background:#fff5e0; color:#8c621b; }
+.ns-my-status.confirmed { background:#e8f5eb; color:#24653c; }
+.ns-my-status.cancelled { background:#ffefee; color:#a13f38; }
+.ns-my-card-bottom { border-top:1px solid #eef0ea; padding:12px 26px; display:flex; justify-content:space-between; gap:16px; align-items:center; color:#6b786f; font-size:12px; }
+.ns-my-card-bottom button { font:inherit; font-weight:700; color:#245d44; border:0; background:none; cursor:pointer; }
+.ns-my-details { background:#fafbf8; padding:12px 26px 19px; }
+.ns-my-details p { display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:1px solid #e9eee8; padding:10px 0; margin:0; font-size:13px; }
+.ns-my-details p:last-child { border-bottom:0; }
+.ns-my-details p span { color:#78857b; }
+.ns-my-details p strong { color:#284a39; text-align:right; }
+.ns-my-empty { margin:30px auto; padding:65px 28px; text-align:center; border-radius:16px; background:white; border:1px solid #e7e7e1; }
+.ns-my-empty-icon { font-size:38px; color:#af9465; }
+.ns-my-empty h2 { margin:12px 0; font-size:26px; }
+.ns-my-empty p { margin:0 auto 25px; max-width:530px; color:#748179; line-height:1.7; }
+.ns-my-empty button { border:0; border-radius:9px; padding:13px 20px; background:#1b6047; color:white; cursor:pointer; font:inherit; }
+@media (max-width:640px) { .ns-my-shell { padding:15px 13px 45px; } .ns-my-hero { padding:25px 21px; flex-direction:column; align-items:flex-start; } .ns-my-card-main { padding:19px; align-items:flex-start; } .ns-my-right strong { font-size:15px; } .ns-my-card-bottom,.ns-my-details { padding-left:19px; padding-right:19px; } .ns-my-card h2 { font-size:18px; } }
+
+/* 24 - Musteriye ozel guvenli rezervasyon iptali */
+.ns-my-notice { margin-top:16px; padding:15px 18px; border:1px solid #b2d9bc; border-radius:10px; color:#215637; background:#eaf7ed; }
+.ns-my-cancel-actions { padding:18px 0 7px; }
+.ns-my-cancel-button { border:1px solid #b9534d; color:#a33631; background:#fff9f7; border-radius:9px; padding:10px 15px; font:inherit; font-weight:700; cursor:pointer; }
+.ns-my-cancel-button:hover { background:#ffebe7; }
+.ns-my-confirm-cancel { padding:14px 16px; background:#fff5f2; border:1px solid #f0c7bf; border-radius:10px; }
+.ns-my-confirm-cancel p { display:block; padding:0; margin:0 0 14px; border:0; font-size:13px; color:#753c37; }
+.ns-my-confirm-buttons { display:flex; flex-wrap:wrap; gap:10px; }
+.ns-my-keep-button { border:1px solid #d3d9d1; background:white; color:#315d47; border-radius:9px; padding:10px 15px; font:inherit; cursor:pointer; }
+.ns-my-cancel-actions button:disabled { opacity:0.6; cursor:not-allowed; }
+.ns-my-cancel-hint { display:block!important; margin-top:12px!important; padding:10px 0 0!important; color:#9c5149; }
