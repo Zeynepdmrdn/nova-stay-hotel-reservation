@@ -133,7 +133,7 @@ export default function CustomerAuth({ onBack, onLoggedIn }) {
               <span><b>02</b> Şifreli oturum açma</span>
               <span><b>03</b> Sana özel rezervasyon deneyimi</span>
             </div>
-            <p className="ns-auth-coming">Rezervasyonlarım ekranı bir sonraki geliştirmede eklenecek.</p>
+            <p className="ns-auth-coming">Giriş yaptıktan sonra rezervasyonlarını hesabından takip edebilirsin.</p>
           </aside>
 
           <section className="ns-auth-panel" aria-label={mode === "login" ? "Müşteri girişi" : "Müşteri kaydı"}>

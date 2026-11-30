@@ -3,6 +3,7 @@ import "./App.css";
 import "./Checkout.css";
 import AdminDashboard from "./AdminDashboard";
 import CustomerAuth from "./CustomerAuth";
+import MyReservations from "./MyReservations";
 import "./CustomerAuth.css";
 
 const API_URL = "http://localhost:3001";
@@ -35,6 +36,7 @@ function displayDate(value) {
 function App() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [customerAuthOpen, setCustomerAuthOpen] = useState(false);
+  const [myReservationsOpen, setMyReservationsOpen] = useState(false);
   // JWT is only kept in memory. Refreshing the page ends this customer session.
   const [customerSession, setCustomerSession] = useState(null);
   // Oda verileri
@@ -267,12 +269,18 @@ function App() {
     setBookingStatus(null);
 
     try {
+      // Uye girisi varsa rezervasyonu JWT ile hesabina bagla;
+      // misafir rezervasyonu ise mevcut endpoint'i kullan.
+      const bookingUrl = customerSession
+        ? `${API_URL}/api/customer/reservations`
+        : `${API_URL}/api/reservations`;
       const response = await fetch(
-        `${API_URL}/api/reservations`,
+        bookingUrl,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            ...(customerSession ? { Authorization: `Bearer ${customerSession.token}` } : {})
           },
           body: JSON.stringify({
             guestName: guestName.trim(),
@@ -280,7 +288,8 @@ function App() {
             phone: phone.trim(),
             roomTypeId: selectedRoom.id,
             checkIn,
-            checkOut
+            checkOut,
+            guests: Number(guests)
           })
         }
       );
@@ -331,6 +340,21 @@ function App() {
     />;
   }
 
+  if (myReservationsOpen && customerSession) {
+    return <MyReservations
+      session={customerSession}
+      onBack={() => {
+        setMyReservationsOpen(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }}
+      onSessionExpired={() => {
+        setMyReservationsOpen(false);
+        setCustomerSession(null);
+        setCustomerAuthOpen(true);
+      }}
+    />;
+  }
+
   if (adminOpen) {
     return <AdminDashboard onBack={() => {
       setAdminOpen(false);
@@ -362,6 +386,11 @@ function App() {
                 Merhaba, {customerSession.user.fullName.split(" ")[0]}
               </span>
               <button type="button" className="ns-account-logout" onClick={() => {
+                setMyReservationsOpen(true);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}>Rezervasyonlarım</button>
+              <button type="button" className="ns-account-logout" onClick={() => {
+                setMyReservationsOpen(false);
                 setCustomerSession(null);
                 setGuestName("");
                 setEmail("");
@@ -553,6 +582,7 @@ function App() {
                     placeholder="Adınız ve soyadınız"
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
+                    readOnly={Boolean(customerSession)}
                     required
                   />
                 </div>
@@ -565,6 +595,7 @@ function App() {
                     placeholder="ornek@email.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    readOnly={Boolean(customerSession)}
                     required
                   />
                 </div>
@@ -691,6 +722,12 @@ function App() {
                     >
                       {bookingStatus.message}
                     </p>
+                  )}
+                  {bookingStatus?.type === "success" && customerSession && (
+                    <button type="button" className="checkout-back" onClick={() => {
+                      setMyReservationsOpen(true);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}>Rezervasyonlarımı Gör →</button>
                   )}
 
                   {bookingStatus?.type !== "success" && (
