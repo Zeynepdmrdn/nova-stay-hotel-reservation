@@ -2,8 +2,12 @@
 const express = require("express");
 const cors = require("cors");
 const pool = require("./db");
+const { createServer } = require("node:http");
+const { setupRealtime, emitToAdmins } = require("./realtime");
 
 const app = express();
+const httpServer = createServer(app);
+setupRealtime(httpServer);
 const PORT = 3001;
 
 app.use(cors());
@@ -248,7 +252,10 @@ app.post("/api/reservations", async (req, res) => {
 
     // İşlemi tamamla
     await client.query("COMMIT");
-
+    emitToAdmins("reservation:created", {
+      reservationId: booking.rows[0].id,
+      status: booking.rows[0].status
+    });
     res.status(201).json({
       success: true,
       message: "Rezervasyon başarıyla oluşturuldu!",
@@ -350,6 +357,6 @@ app.get("/api/availability", async (req, res) => {
 });
 
 // 7. Sunucuyu başlat
-app.listen(PORT, () => {
+httpServer.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { io } from "socket.io-client";
 import "./AdminDashboard.css";
 
 const API_URL = "http://localhost:3001";
@@ -60,8 +61,125 @@ export default function AdminDashboard({ onBack }) {
   const [notice, setNotice] = useState("");
   const [detail, setDetail] = useState(null);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const [socketConnected, setSocketConnected] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundEnabledRef = useRef(false);
+  const audioContextRef = useRef(null);
+  const toastCounterRef = useRef(0);
+  const toastTimersRef = useRef(new Map());
+
+  function dismissToast(id) {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    toastTimersRef.current.delete(id);
+    setToasts((list) => list.filter((toast) => toast.id !== id));
+  }
+
+  function showToast(message, type = "info") {
+    const id = ++toastCounterRef.current;
+    setToasts((list) => [...list.slice(-2), { id, message, type }]);
+    const timer = setTimeout(() => dismissToast(id), 6000);
+    toastTimersRef.current.set(id, timer);
+  }
+
+  // Tarayicilar, kullanici tiklamadan ses calmaya izin vermeyebilir.
+  // Ses yalnizca yoneticinin acikca etkinlestirmesiyle calisir.
+  function playNotificationSound() {
+    if (!soundEnabledRef.current || !audioContextRef.current) return;
+    const context = audioContextRef.current;
+    if (context.state !== "running") return;
+    const begin = context.currentTime;
+    try {
+      [[784, 0], [1047, 0.16]].forEach(([frequency, offset]) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const start = begin + offset;
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.095, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.20);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.21);
+      });
+    } catch (err) {
+      console.warn("Bildirim sesi calinamadi:", err);
+    }
+  }
+
+  async function toggleNotificationSound() {
+    if (soundEnabledRef.current) {
+      soundEnabledRef.current = false;
+      setSoundEnabled(false);
+      return;
+    }
+    const AudioContextType = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextType) {
+      showToast("Bu tarayici sesli bildirimi desteklemiyor.");
+      return;
+    }
+    try {
+      const context = audioContextRef.current || new AudioContextType();
+      audioContextRef.current = context;
+      await context.resume();
+      if (context.state !== "running") throw new Error("Ses izni gerekiyor.");
+      soundEnabledRef.current = true;
+      setSoundEnabled(true);
+      playNotificationSound(); // Sesi acinca kisa bir onizleme cal.
+    } catch (err) {
+      showToast("Ses baslatilamadi. Tarayici sekmesine tiklayip tekrar deneyin.");
+    }
+  }
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+      audioContextRef.current?.close().catch(() => {});
+    };
+  }, []);
+
+
+  // Socket.IO admin baglantisi: yeni rezervasyonlar sayfa yenilemeden gorunur.
+  useEffect(() => {
+    if (!token) {
+      setSocketConnected(false);
+      return undefined;
+    }
+
+    const socket = io(API_URL, { auth: { token } });
+    socket.on("connect", () => setSocketConnected(true));
+    socket.on("disconnect", () => setSocketConnected(false));
+    socket.on("connect_error", () => setSocketConnected(false));
+
+    socket.on("reservation:created", (event) => {
+      showToast(`Yeni rezervasyon #${event.reservationId} geldi!`, "created");
+      playNotificationSound();
+      setReloadVersion((v) => v + 1);
+    });
+    socket.on("reservation:updated", (event) => {
+      showToast(`Rezervasyon #${event.reservationId} durumu değişti.`, "updated");
+      setDetail((current) => current?.id === event.reservationId
+        ? { ...current, status: event.status } : current);
+      setReloadVersion((v) => v + 1);
+    });
+    socket.on("reservation:deleted", (event) => {
+      showToast(`Rezervasyon #${event.reservationId} silindi.`, "deleted");
+      setDetail((current) => current?.id === event.reservationId ? null : current);
+      setReloadVersion((v) => v + 1);
+    });
+
+    return () => socket.disconnect();
+  }, [token]);
 
   function logOut(message = "") {
+    soundEnabledRef.current = false;
+    setSoundEnabled(false);
+    setToasts([]);
     setToken("");
     setAdminName("");
     setPassword("");
@@ -207,6 +325,21 @@ export default function AdminDashboard({ onBack }) {
         </div>
       </header>
 
+      {token && toasts.length > 0 && (
+        <div className="admin-toast-stack" aria-label="Canlı rezervasyon bildirimleri" aria-live="polite">
+          {toasts.map((toast) => (
+            <div className={`admin-toast admin-toast-${toast.type}`} key={toast.id} role="status">
+              <span className="admin-toast-icon" aria-hidden="true">{toast.type === "created" ? "🔔" : "ℹ️"}</span>
+              <div className="admin-toast-text">
+                <strong>{toast.type === "created" ? "Yeni Rezervasyon" : "Rezervasyon Güncellemesi"}</strong>
+                <span>{toast.message}</span>
+              </div>
+              <button type="button" className="admin-toast-close" aria-label="Bildirimi kapat" onClick={() => dismissToast(toast.id)}>×</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {!token ? (
         <main className="admin-login-layout">
           <section className="admin-login-card" aria-labelledby="admin-login-title">
@@ -241,6 +374,14 @@ export default function AdminDashboard({ onBack }) {
             </button>
           </div>
 
+          <div className="admin-live-toolbar">
+            <p className={socketConnected ? "admin-live admin-live-on" : "admin-live"} role="status">
+              {socketConnected ? "● Canlı bildirim bağlı" : "○ Canlı bildirim bağlantısı bekleniyor"}
+            </p>
+            <button type="button" className="admin-sound-button" aria-pressed={soundEnabled} onClick={toggleNotificationSound}>
+              {soundEnabled ? "🔊 Bildirim sesi açık · Kapat" : "🔇 Bildirim sesini aç"}
+            </button>
+          </div>
           <div className="admin-stats" aria-label="Rezervasyon istatistikleri">
             <div className="admin-stat"><span>Toplam rezervasyon</span><strong>{summary?.total ?? "—"}</strong></div>
             <div className="admin-stat"><span>Onay bekleyen</span><strong>{summary?.pending ?? "—"}</strong></div>

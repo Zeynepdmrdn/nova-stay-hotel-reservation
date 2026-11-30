@@ -2,6 +2,7 @@ const express = require("express");
 const pool = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const requireRole = require("../middleware/requireRole");
+const { emitToAdmins } = require("../realtime");
 
 const router = express.Router();
 
@@ -226,6 +227,9 @@ router.patch("/reservations/:id/status", async (req, res) => {
       [id, status]
     );
     await client.query("COMMIT");
+    if (current !== updated.rows[0].status) {
+      emitToAdmins("reservation:updated", { reservationId: id, status: updated.rows[0].status });
+    }
     return res.status(200).json({ success: true, reservation: updated.rows[0] });
   } catch (error) {
     if (client) {
@@ -251,6 +255,7 @@ router.delete("/reservations/:id", async (req, res) => {
       [id]
     );
     if (deleted.rowCount === 1) {
+      emitToAdmins("reservation:deleted", { reservationId: id });
       return res.status(204).end();
     }
     const found = await pool.query("SELECT status FROM reservations WHERE id = $1", [id]);

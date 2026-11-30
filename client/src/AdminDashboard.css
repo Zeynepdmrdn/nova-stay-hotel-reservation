@@ -59,3 +59,24 @@
 .admin-toolbar .admin-filter{flex:0 1 230px;flex-wrap:wrap;gap:8px}
 .admin-toolbar .admin-filter select{min-width:145px;flex:1}
 @media(max-width:600px){.admin-toolbar{padding:12px;align-items:stretch}.admin-search-form{min-width:0}.admin-search-controls input{flex-basis:100%}.admin-toolbar .admin-filter{flex:1 1 100%}}
+
+/* 21: Socket.IO canli durum gostergesi */
+.admin-live { margin: 0 0 14px; color: #8c5b19; font-size: 13px; font-weight: 650; }
+.admin-live-on { color: #207149; }
+
+/* Commit 21: Sag ustte canli toast bildirimleri ve istege bagli ses */
+.admin-live-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.admin-live-toolbar .admin-live{margin:0}
+.admin-sound-button{border:1px solid #a7c9b6;background:#fff;color:#174d3d;border-radius:8px;padding:9px 14px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.admin-sound-button:hover{background:#edf6f1}
+.admin-sound-button:focus-visible,.admin-toast-close:focus-visible{outline:3px solid #559d7b;outline-offset:2px}
+.admin-toast-stack{position:fixed;top:18px;right:18px;z-index:10000;width:min(380px,calc(100vw - 30px));display:grid;gap:10px;pointer-events:none}
+.admin-toast{display:flex;align-items:flex-start;gap:12px;border-radius:12px;padding:14px 12px 14px 15px;background:#fff;color:#1e3930;border:1px solid #c8dfd1;border-left:5px solid #267f58;box-shadow:0 10px 32px #172b2850;pointer-events:auto;animation:admin-toast-enter .24s ease-out}
+.admin-toast-updated{border-left-color:#416e9f}.admin-toast-deleted{border-left-color:#a65347}
+.admin-toast-icon{font-size:22px;line-height:1.2}
+.admin-toast-text{display:grid;gap:5px;min-width:0;flex:1;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
+.admin-toast-text strong{font-size:14px;color:#174d3d}
+.admin-toast-close{border:0;background:transparent;color:#607169;font-size:23px;line-height:1;cursor:pointer;padding:0 4px}
+@keyframes admin-toast-enter{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
+@media(max-width:600px){.admin-toast-stack{top:10px;right:10px;width:calc(100vw - 20px)}.admin-toast{padding:11px}.admin-live-toolbar{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){.admin-toast{animation:none}}
