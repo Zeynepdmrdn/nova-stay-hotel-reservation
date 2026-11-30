@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import "./Checkout.css";
 import AdminDashboard from "./AdminDashboard";
+import CustomerAuth from "./CustomerAuth";
+import "./CustomerAuth.css";
 
 const API_URL = "http://localhost:3001";
 
@@ -32,6 +34,9 @@ function displayDate(value) {
 
 function App() {
   const [adminOpen, setAdminOpen] = useState(false);
+  const [customerAuthOpen, setCustomerAuthOpen] = useState(false);
+  // JWT is only kept in memory. Refreshing the page ends this customer session.
+  const [customerSession, setCustomerSession] = useState(null);
   // Oda verileri
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -310,6 +315,22 @@ function App() {
     }
   }
 
+  if (customerAuthOpen) {
+    return <CustomerAuth
+      onBack={() => {
+        setCustomerAuthOpen(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }}
+      onLoggedIn={(session) => {
+        setCustomerSession(session);
+        setGuestName(session.user.fullName);
+        setEmail(session.user.email);
+        setCustomerAuthOpen(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }}
+    />;
+  }
+
   if (adminOpen) {
     return <AdminDashboard onBack={() => {
       setAdminOpen(false);
@@ -335,6 +356,24 @@ function App() {
             setAdminOpen(true);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}>Yönetim</a>
+          {customerSession ? (
+            <>
+              <span className="ns-customer-name" title={customerSession.user.fullName}>
+                Merhaba, {customerSession.user.fullName.split(" ")[0]}
+              </span>
+              <button type="button" className="ns-account-logout" onClick={() => {
+                setCustomerSession(null);
+                setGuestName("");
+                setEmail("");
+              }}>Çıkış Yap</button>
+            </>
+          ) : (
+            <a href="#account" onClick={(event) => {
+              event.preventDefault();
+              setCustomerAuthOpen(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}>Giriş / Kayıt</a>
+          )}
         </nav>
 
         <a href="#booking" className="nav-button">
