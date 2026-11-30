@@ -9,6 +9,7 @@ const app = express();
 const httpServer = createServer(app);
 setupRealtime(httpServer);
 const PORT = 3001;
+const { validGuestCount, validateStay } = require("./lib/bookingValidation");
 
 app.use(cors());
 app.use(express.json());
@@ -96,27 +97,6 @@ app.get("/api/db-health", async (req, res) => {
 });
 
 // 5. Tarih doğrulama fonksiyonu
-function parseDate(value) {
-  if (
-    typeof value !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(value)
-  ) {
-    return null;
-  }
-
-  const date = new Date(`${value}T00:00:00Z`);
-
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  if (date.toISOString().slice(0, 10) !== value) {
-    return null;
-  }
-
-  return date;
-}
-
 // 6. Yeni rezervasyon oluşturma
 app.post("/api/reservations", async (req, res) => {
   const {
@@ -125,7 +105,8 @@ app.post("/api/reservations", async (req, res) => {
     phone,
     roomTypeId,
     checkIn,
-    checkOut
+    checkOut,
+    guests
   } = req.body || {};
 
   // Misafir ve oda bilgilerini doğrula
@@ -133,11 +114,13 @@ app.post("/api/reservations", async (req, res) => {
 
   if (
     typeof guestName !== "string" ||
-    !guestName.trim() ||
-    typeof email !== "string" ||
+    guestName.trim().length < 2 || guestName.trim().length > 100 ||
+    typeof email !== "string" || email.length > 254 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    (phone !== undefined && (typeof phone !== "string" || phone.trim().length > 30)) ||
     !Number.isSafeInteger(typeId) ||
-    typeId <= 0
+    typeId <= 0 || typeId > 2147483647 ||
+    !validGuestCount(guests)
   ) {
     return res.status(400).json({
       success: false,
@@ -145,20 +128,15 @@ app.post("/api/reservations", async (req, res) => {
     });
   }
 
-  // Tarihleri doğrula
-  const start = parseDate(checkIn);
-  const end = parseDate(checkOut);
-
-  if (!start || !end || end <= start) {
+  // Gecmis tarih veya 365 geceden uzun konaklama kabul edilmez.
+  const stay = validateStay(checkIn, checkOut);
+  if (!stay) {
     return res.status(400).json({
       success: false,
-      message: "Giriş ve çıkış tarihleri geçersiz."
+      message: "Gecerli gelecek tarihleri ve 1-365 gece arasi konaklama giriniz."
     });
   }
-
-  const nights = Math.round(
-    (end.getTime() - start.getTime()) / 86400000
-  );
+  const nights = stay.nights;
 
   let client;
 
@@ -179,6 +157,7 @@ app.post("/api/reservations", async (req, res) => {
       JOIN room_types t
         ON t.id = r.room_type_id
       WHERE r.room_type_id = $1
+        AND t.capacity >= $4
         AND r.is_active = TRUE
         AND NOT EXISTS (
           SELECT 1
@@ -192,7 +171,7 @@ app.post("/api/reservations", async (req, res) => {
       LIMIT 1
       FOR UPDATE OF r SKIP LOCKED
       `,
-      [typeId, checkIn, checkOut]
+      [typeId, checkIn, checkOut, Number(guests)]
     );
 
     if (available.rows.length === 0) {
@@ -253,10 +232,15 @@ app.post("/api/reservations", async (req, res) => {
 
     // İşlemi tamamla
     await client.query("COMMIT");
-    emitToAdmins("reservation:created", {
-      reservationId: booking.rows[0].id,
-      status: booking.rows[0].status
-    });
+    // A bildirim arizasi DB'de basarili rezervasyonu basarisiz gostermemeli.
+    try {
+      emitToAdmins("reservation:created", {
+        reservationId: booking.rows[0].id,
+        status: booking.rows[0].status
+      });
+    } catch (notificationError) {
+      console.error("Realtime notification error:", notificationError.message);
+    }
     res.status(201).json({
       success: true,
       message: "Rezervasyon başarıyla oluşturuldu!",
@@ -269,11 +253,15 @@ app.post("/api/reservations", async (req, res) => {
 
   } catch (error) {
     if (client) {
-      await client.query("ROLLBACK");
+      try { await client.query("ROLLBACK"); } catch (_) { /* connection may be closed */ }
     }
 
     console.error("Reservation error:", error.message);
 
+    // PostgreSQL exclusion constraint prevents concurrent double bookings.
+    if (error.code === "23P01") {
+      return res.status(409).json({ success: false, message: "Oda az once rezerve edildi. Lutfen yeniden arama yapiniz." });
+    }
     res.status(500).json({
       success: false,
       message: "Rezervasyon sırasında hata oluştu."
@@ -291,17 +279,9 @@ app.post("/api/reservations", async (req, res) => {
 app.get("/api/availability", async (req, res) => {
   const { checkIn, checkOut, guests } = req.query;
 
-  const start = parseDate(checkIn);
-  const end = parseDate(checkOut);
   const guestCount = Number(guests);
 
-  if (
-    !start ||
-    !end ||
-    end <= start ||
-    !Number.isInteger(guestCount) ||
-    guestCount < 1
-  ) {
+  if (!validateStay(checkIn, checkOut) || !validGuestCount(guests)) {
     return res.status(400).json({
       success: false,
       message: "Geçerli tarih ve misafir sayısı giriniz."

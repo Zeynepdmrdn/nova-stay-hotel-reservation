@@ -287,6 +287,7 @@ function App() {
             email: email.trim(),
             phone: phone.trim(),
             roomTypeId: selectedRoom.id,
+            guests: Number(guests),
             checkIn,
             checkOut,
             guests: Number(guests)

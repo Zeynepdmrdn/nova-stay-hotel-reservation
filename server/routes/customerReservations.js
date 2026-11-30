@@ -8,25 +8,7 @@ const { emitToAdmins } = require("../realtime");
 const router = express.Router();
 router.use(requireAuth);
 
-function validDate(text) {
-  if (typeof text !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const date = new Date(`${text}T00:00:00Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text;
-}
-
-function localToday() {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function nightsBetween(checkIn, checkOut) {
-  const first = Date.parse(`${checkIn}T00:00:00Z`);
-  const last = Date.parse(`${checkOut}T00:00:00Z`);
-  return Math.round((last - first) / 86_400_000);
-}
+const { validGuestCount, validateStay } = require("../lib/bookingValidation");
 
 // GET /api/customer/reservations - sadece oturum acan musteriye ait kayitlar
 router.get("/reservations", async (req, res) => {
@@ -68,18 +50,14 @@ router.post("/reservations", async (req, res) => {
   const guestCount = Number(guests);
   const phoneText = typeof phone === "string" ? phone.trim() : "";
 
-  if (!Number.isSafeInteger(typeId) || typeId <= 0 ||
-      !Number.isSafeInteger(guestCount) || guestCount < 1 || guestCount > 20 ||
-      !validDate(checkIn) || !validDate(checkOut) ||
-      checkIn < localToday() || checkOut <= checkIn ||
+  if (!Number.isSafeInteger(typeId) || typeId <= 0 || typeId > 2147483647 ||
+      !validGuestCount(guests) ||
+      !validateStay(checkIn, checkOut) ||
       (phone !== undefined && typeof phone !== "string") || phoneText.length > 30) {
     return res.status(400).json({ success: false, message: "Gecerli oda, tarih ve telefon bilgileri giriniz." });
   }
 
-  const nights = nightsBetween(checkIn, checkOut);
-  if (nights <= 0 || nights > 365) {
-    return res.status(400).json({ success: false, message: "Konaklama suresi 1-365 gece olmalidir." });
-  }
+  const nights = validateStay(checkIn, checkOut).nights;
 
   let client;
   try {
@@ -133,7 +111,11 @@ router.post("/reservations", async (req, res) => {
     await client.query("COMMIT");
 
     const reservationId = booking.rows[0].id;
-    emitToAdmins("reservation:created", { reservationId, status: "pending" });
+    try {
+      emitToAdmins("reservation:created", { reservationId, status: "pending" });
+    } catch (notificationError) {
+      console.error("Realtime notification error:", notificationError.message);
+    }
     return res.status(201).json({
       success: true,
       message: "Rezervasyon basariyla olusturuldu.",
@@ -148,6 +130,9 @@ router.post("/reservations", async (req, res) => {
       try { await client.query("ROLLBACK"); } catch (_) { /* bağlantı kapanmış olabilir */ }
     }
     console.error("Customer create reservation error:", error.message);
+    if (error.code === "23P01") {
+      return res.status(409).json({ success: false, message: "Oda az once rezerve edildi. Lutfen yeniden arama yapiniz." });
+    }
     return res.status(500).json({ success: false, message: "Rezervasyon olusturulamadi." });
   } finally {
     if (client) client.release();
@@ -177,7 +162,11 @@ router.patch("/reservations/:id/cancel", async (req, res) => {
     );
 
     if (updated.rowCount === 1) {
-      emitToAdmins("reservation:updated", { reservationId, status: "cancelled" });
+      try {
+        emitToAdmins("reservation:updated", { reservationId, status: "cancelled" });
+      } catch (notificationError) {
+        console.error("Realtime notification error:", notificationError.message);
+      }
       return res.status(200).json({
         success: true,
         message: "Rezervasyonunuz iptal edildi.",
