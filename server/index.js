@@ -1,5 +1,6 @@
 
 const express = require("express");
+const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 const cors = require("cors");
 const pool = require("./db");
@@ -7,6 +8,12 @@ const { createServer } = require("node:http");
 const { setupRealtime, emitToAdmins } = require("./realtime");
 
 const app = express();
+app.use(helmet({
+  strictTransportSecurity:
+    process.env.NODE_ENV === "production"
+      ? { maxAge: 31536000 }
+      : false
+}));
 const httpServer = createServer(app);
 setupRealtime(httpServer);
 const PORT = 3001;
