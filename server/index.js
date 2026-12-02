@@ -1,5 +1,6 @@
 
 const express = require("express");
+const { rateLimit } = require("express-rate-limit");
 const cors = require("cors");
 const pool = require("./db");
 const { createServer } = require("node:http");
@@ -13,6 +14,18 @@ const { validGuestCount, validateStay } = require("./lib/bookingValidation");
 
 app.use(cors());
 app.use(express.json());
+
+app.use("/api/auth/login", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Cok fazla giris denemesi. Lutfen daha sonra tekrar deneyin."
+  }
+}));
+
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin", require("./routes/admin"));
 app.use("/api/customer", require("./routes/customerReservations"));
