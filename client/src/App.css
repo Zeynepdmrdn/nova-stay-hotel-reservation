@@ -465,3 +465,120 @@ footer p, footer small {
   }
 }
 
+/* NOVA STAY - Virtual Hotel Entrance */
+
+.virtual-hotel {
+  max-width: 1000px;
+  margin: 70px auto;
+  padding: 45px 20px;
+  text-align: center;
+}
+
+.virtual-hotel h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(28px, 4vw, 42px);
+  color: #183d35;
+}
+
+.virtual-hotel > p {
+  line-height: 1.7;
+}
+
+.virtual-door {
+  max-width: 600px;
+  margin: 30px auto 0;
+}
+
+.virtual-door summary {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 230px;
+  padding: 20px;
+  border: 8px solid #b99a6b;
+  border-radius: 100px 100px 8px 8px;
+  background: #eadcc5;
+  color: white;
+  font-weight: 700;
+  text-shadow: 0 2px 5px #183d35;
+  cursor: pointer;
+  overflow: hidden;
+  list-style: none;
+}
+
+.virtual-door summary::-webkit-details-marker {
+  display: none;
+}
+
+.virtual-door summary::before,
+.virtual-door summary::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: repeating-linear-gradient(
+    90deg,
+    #183d35,
+    #183d35 32px,
+    #224f43 34px,
+    #183d35 38px
+  );
+  border: 2px solid #b99a6b;
+  z-index: -1;
+  transition: transform 0.9s ease;
+}
+
+.virtual-door summary::before {
+  left: 0;
+  transform-origin: left center;
+}
+
+.virtual-door summary::after {
+  right: 0;
+  transform-origin: right center;
+}
+
+.virtual-door[open] summary::before {
+  transform: perspective(600px) rotateY(-75deg);
+}
+
+.virtual-door[open] summary::after {
+  transform: perspective(600px) rotateY(75deg);
+}
+
+.virtual-door summary:focus-visible {
+  outline: 3px solid #b99a6b;
+  outline-offset: 4px;
+}
+
+.virtual-lobby {
+  padding: 30px 20px;
+  background: #fff;
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 8px 25px rgba(0,0,0,.08);
+}
+
+.virtual-lobby h3 {
+  color: #183d35;
+}
+
+.virtual-lobby a {
+  display: inline-block;
+  margin: 8px;
+  padding: 12px 18px;
+  border-radius: 6px;
+  background: #183d35;
+  color: white;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .virtual-door summary::before,
+  .virtual-door summary::after {
+    transition: none;
+  }
+}
+
