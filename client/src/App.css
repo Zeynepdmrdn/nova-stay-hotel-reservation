@@ -403,3 +403,65 @@ footer p, footer small {
     padding: 20px 16px;
   }
 }
+
+/* NOVA STAY - Form UX Improvements - Commit 34 */
+
+/* Aktif form alanini vurgula */
+.form-field:focus-within label {
+  color: #183d35;
+}
+
+.form-field input:focus-visible,
+.form-field select:focus-visible,
+.navbar a:focus-visible,
+.search-button:focus-visible,
+.room-footer button:focus-visible {
+  outline: 3px solid #b99a6b;
+  outline-offset: 2px;
+}
+
+/* Kullanici etkilesiminden sonra gecersiz alan */
+.form-field input:user-invalid,
+.form-field select:user-invalid {
+  border-color: #b54545;
+  background-color: #fff8f7;
+}
+
+/* Rezervasyon sonuc mesajlari */
+.booking-error,
+.booking-success {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.booking-error {
+  background: #fff0f0;
+  border: 1px solid #e4a6a6;
+  color: #922b2b;
+}
+
+.booking-success {
+  background: #edf8f0;
+  border: 1px solid #a9d9b5;
+  color: #205b35;
+}
+
+/* Pasif butonlari belirginlestir */
+.search-button:disabled,
+.reservation-submit:disabled,
+.room-footer button:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+/* Daha az animasyon tercih eden kullanicilar */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
