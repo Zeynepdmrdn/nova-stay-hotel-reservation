@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
+import HotelEntrance from "./HotelEntrance";
 import "./Checkout.css";
 import AdminDashboard from "./AdminDashboard";
 import CustomerAuth from "./CustomerAuth";
@@ -434,29 +435,7 @@ function App() {
       </section>
 
 {/* Sanal otel deneyimi */}
-<section className="virtual-hotel" id="virtual-hotel">
-  <p className="section-label">NOVA STAY EXPERIENCE</p>
-
-  <h2>Otelimize Hoş Geldiniz</h2>
-  <p>
-    Konaklamadan önce otelimizi keşfetmeye ne dersiniz?
-  </p>
-
-  <details className="virtual-door">
-    <summary>🚪 Otelin Kapısını Aç</summary>
-
-    <div className="virtual-lobby">
-      <h3>NOVA STAY Lobisine Hoş Geldiniz!</h3>
-      <p>
-        Odalarımızı keşfedebilir veya doğrudan
-        rezervasyon yapabilirsiniz.
-      </p>
-
-      <a href="#rooms">Odaları Keşfet</a>
-      <a href="#booking">Hızlı Rezervasyon</a>
-    </div>
-  </details>
-</section>
+<HotelEntrance />
 
       {/* Tarih ve kişi seçimi */}
       <section className="booking-section" id="booking">
