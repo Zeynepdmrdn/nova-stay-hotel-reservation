@@ -435,7 +435,23 @@ function App() {
       </section>
 
 {/* Sanal otel deneyimi */}
-<HotelEntrance />
+<HotelEntrance
+        apiUrl={API_URL}
+        initialCheckIn={checkIn}
+        initialCheckOut={checkOut}
+        initialGuests={guests}
+        onRoomsFound={({ checkIn: arrival, checkOut: departure, guests: count, rooms: foundRooms }) => {
+          searchVersion.current += 1;
+          setSearching(false);
+          setCheckIn(arrival);
+          setCheckOut(departure);
+          setGuests(count);
+          setAvailableRooms(foundRooms);
+          setSelectedRoom(null);
+          setBookingStatus(null);
+          setMessage(`${foundRooms.length} müsait oda tipi bulundu!`);
+        }}
+      />
 
       {/* Tarih ve kişi seçimi */}
       <section className="booking-section" id="booking">

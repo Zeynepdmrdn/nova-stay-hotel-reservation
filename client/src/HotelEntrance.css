@@ -42,3 +42,37 @@
 @media(max-width:800px){.nse{grid-template-columns:1fr;text-align:center;}.nse-intro p{margin-left:auto;margin-right:auto;}.nse-actions,.nse-small-detail{justify-content:center;}.nse-tour{grid-template-columns:1fr;}.nse-tour-visual{min-height:0;height:min(56vh,520px);}.nse-tour-visual img{min-height:0;height:100%;}.nse-tour-info{text-align:center;align-items:center;padding:30px 22px;}}
 @media(max-width:480px){.nse{width:calc(100% - 22px);margin:42px auto;padding:25px 16px;}.nse-actions{flex-direction:column;}.nse-actions>*{width:100%;}.nse-overlay{padding:8px;}.nse-tour{max-height:calc(100dvh - 16px);}.nse-tour-visual{height:min(43vh,350px);}.nse-tour-info{padding:22px 18px;}.nse-tour-info h3{font-size:26px;}.nse-close span{display:none;}.nse-time-switch button{font-size:11px;padding:8px 10px;}}
 @media(prefers-reduced-motion:reduce){.nse-primary,.nse-secondary{transition:none;}.nse-progress span{animation:none;}}
+
+/* 38 - Sharp cinematic entry. One 1672px still, real CSS door movement, zero GIF. */
+.nse-preview { max-width:510px; }
+.nse-preview .nse-gate { display:block; width:100%; }
+.nse-preview .nse-gate>img {display:block;width:100%;aspect-ratio:1672/941;object-fit:cover;}
+.nse-tour {display:block;width:min(1200px,100%);}
+.nse-tour-visual {min-height:0; height:auto; aspect-ratio:1672/941; background:#e4d7be;}
+.nse-tour-visual .nse-gate {width:100%;height:100%;}
+.nse-tour-visual .nse-gate>img {width:100%;height:100%;min-height:0;max-height:none;object-fit:cover;}
+.nse-gate {display:block;position:relative;overflow:hidden;isolation:isolate;}
+.nse-gate>img {display:block;position:relative;z-index:0;image-rendering:auto;}
+.nse-gate-leaves {position:absolute;z-index:2;top:26%;bottom:14%;left:31%;right:31%;display:flex;perspective:1200px;pointer-events:none;}
+.nse-gate-leaf {position:relative;flex:1;height:100%;border:clamp(2px,.45vw,6px) solid #a8814b;box-shadow:inset 0 0 0 2px rgba(242,214,151,.65),0 5px 13px rgba(19,25,18,.23);background:linear-gradient(100deg,rgba(30,44,36,.63),rgba(194,183,148,.21) 40%,rgba(31,45,35,.45) 76%,rgba(245,234,201,.36));transition:transform 1.05s cubic-bezier(.2,.65,.2,1);backface-visibility:hidden;}
+.nse-gate-leaf::before {content:"";position:absolute;inset:5% 7%;border:1px solid rgba(219,180,113,.7);background:linear-gradient(90deg,transparent 49.5%,rgba(209,173,107,.46) 50%,transparent 50.5%),linear-gradient(0deg,transparent 48.5%,rgba(209,173,107,.46) 49.5%,transparent 50.5%);}
+.nse-gate-leaf i {position:absolute;display:block;top:49%;height:15%;width:5px;border-radius:5px;background:linear-gradient(#fae6bb,#987441);box-shadow:0 1px 5px #654826;}
+.nse-gate-leaf--left{transform-origin:left center;}
+.nse-gate-leaf--right{transform-origin:right center;}
+.nse-gate-leaf--left i{right:7%;}
+.nse-gate-leaf--right i{left:7%;}
+.nse-gate--opened .nse-gate-leaf--left {transform:rotateY(-83deg);}
+.nse-gate--opened .nse-gate-leaf--right {transform:rotateY(83deg);}
+/* The same architecture stays visible in every lighting mode. Never blur the image. */
+.nse--evening .nse-gate>img {filter:brightness(.78) contrast(1.09) saturate(1.05);}
+.nse--evening .nse-gate::after {content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 18% 34%,rgba(255,192,80,.19),transparent 27%),radial-gradient(ellipse at 83% 34%,rgba(255,192,80,.19),transparent 27%);}
+.nse-tour-info{display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(20px,3.2vw,42px);}
+.nse-tour-info:has(.nsr){align-items:stretch;text-align:left;}
+.nse-tour .nse-tour-info:has(.nsr){padding:clamp(22px,3.2vw,44px);}
+.nse-close{position:sticky;float:right;right:auto;top:12px;margin:-58px 12px 0 0;z-index:20;}
+.nse-tour-info .nse-time-switch{align-self:center;}
+.nse-overlay {padding:12px;}
+.nse-tour {max-height:calc(100dvh - 24px);}
+@media(max-width:800px){.nse-tour{display:block;}.nse-tour-visual{min-height:0;height:auto;}.nse-tour-visual .nse-gate>img{min-height:0;}.nse-tour-info:has(.nsr){text-align:left;align-items:stretch;}}
+@media(max-width:480px){.nse-tour-visual{height:auto;}.nse-close{position:sticky;margin:-47px 6px 0 0;top:6px;}.nse-tour-info{padding:22px 16px;}}
+@media(prefers-reduced-motion:reduce){.nse-gate-leaf{transition:none;}}

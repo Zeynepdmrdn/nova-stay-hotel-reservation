@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import "./HotelEntrance.css";
+import HotelReception from "./HotelReception";
+import HotelRoomExplorer from "./HotelRoomExplorer";
 
 const ASSET_BASE = `${import.meta.env.BASE_URL}entrance/`;
 const getLocalHour = () => new Date().getHours();
 const getAutomaticMode = (hour) => (hour >= 7 && hour < 19 ? "day" : "evening");
 const modeName = (mode) => (mode === "day" ? "Gündüz" : "Akşam");
 
-export default function HotelEntrance() {
+export default function HotelEntrance({ onRoomsFound, initialCheckIn, initialCheckOut, initialGuests, apiUrl }) {
   const [stage, setStage] = useState("closed");
+  const [doorsOpen, setDoorsOpen] = useState(false);
+  const [tourSelection, setTourSelection] = useState(null);
   const [choice, setChoice] = useState("auto");
   const [localHour, setLocalHour] = useState(getLocalHour);
   const timer = useRef(null);
+  const doorTimer = useRef(null);
   const closeRef = useRef(null);
   const enterRef = useRef(null);
   const mode = choice === "auto" ? getAutomaticMode(localHour) : choice;
@@ -27,22 +32,30 @@ export default function HotelEntrance() {
     };
   }, []);
 
-  const exitHotel = () => {
+  const exitHotel = (restoreFocus = true) => {
     window.clearTimeout(timer.current);
+    window.clearTimeout(doorTimer.current);
     timer.current = null;
+    doorTimer.current = null;
     setStage("closed");
-    window.requestAnimationFrame(() => enterRef.current?.focus());
+    setDoorsOpen(false);
+    setTourSelection(null);
+    if (restoreFocus) window.requestAnimationFrame(() => enterRef.current?.focus());
   };
 
   const enterHotel = () => {
     if (stage !== "closed") return;
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (reduceMotion) {
+      setDoorsOpen(true);
       setStage("lobby");
       return;
     }
+    setDoorsOpen(false);
     setStage("opening");
-    timer.current = window.setTimeout(() => setStage("lobby"), 1950);
+    // Begin AFTER the first frame so the actual door leaves visibly move.
+    doorTimer.current = window.setTimeout(() => setDoorsOpen(true), 60);
+    timer.current = window.setTimeout(() => setStage("lobby"), 1250);
   };
 
   useEffect(() => {
@@ -55,7 +68,7 @@ export default function HotelEntrance() {
       if (event.key === "Tab") {
         // Keep keyboard focus inside the modal while the virtual tour is visible.
         const modal = document.querySelector(".nse-overlay");
-        const tabbables = Array.from(modal?.querySelectorAll("button:not([disabled]), a[href]") ?? []);
+        const tabbables = Array.from(modal?.querySelectorAll("button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])") ?? []);
         if (!tabbables.length) return;
         const first = tabbables[0];
         const last = tabbables[tabbables.length - 1];
@@ -73,7 +86,23 @@ export default function HotelEntrance() {
     };
   }, [modalIsOpen]);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => () => { window.clearTimeout(timer.current); window.clearTimeout(doorTimer.current); }, []);
+
+  const viewAvailableRooms = (selection) => {
+    if (!Array.isArray(selection?.rooms) || selection.rooms.length === 0) return;
+    // Sync the selected dates and real availability with the existing React app.
+    // Keep the virtual tour OPEN: do not jump to the old room card grid.
+    onRoomsFound?.(selection);
+    setTourSelection(selection);
+    setStage("rooms");
+  };
+
+  const glassDoors = () => (
+    <div className="nse-gate-leaves" aria-hidden="true">
+      <div className="nse-gate-leaf nse-gate-leaf--left"><i /></div>
+      <div className="nse-gate-leaf nse-gate-leaf--right"><i /></div>
+    </div>
+  );
 
   const switcher = (inside = false) => (
     <div className={`nse-time-switch${inside ? " nse-time-switch--overlay" : ""}`} role="group" aria-label="Otel girişinin gün ve akşam görünümü">
@@ -100,35 +129,64 @@ export default function HotelEntrance() {
       </div>
 
       <button className="nse-preview" onClick={enterHotel} type="button" aria-label="NOVA STAY otel girişini aç">
-        <img src={`${ASSET_BASE}${mode}-closed.webp`} alt="Bej taş kemer, bronz cam kapı, iki zeytin ağacı ve NOVA STAY otel tabelası" />
+        <span className="nse-gate nse-gate--preview">
+          <img src={`${ASSET_BASE}hero-entrance.webp`} alt="NOVA STAY girişinde bej taş kemer, bronz cam kapılar ve içeride aydınlık resepsiyon" />
+          {glassDoors()}
+        </span>
         <span className="nse-preview-tag">{isEvening ? "✦ AKŞAM IŞIKLARI" : "☼ GÜNDÜZ IŞIĞI"}</span>
         <span className="nse-preview-caption">NOVA STAY <span>·</span> SANAL GİRİŞ</span>
       </button>
 
       {stage !== "closed" && (
         <div className="nse-overlay" role="dialog" aria-modal="true" aria-label="NOVA STAY sanal otel turu">
+          {stage === "rooms" && tourSelection ? (
+            <div className="nrx-tour-shell">
+              <button type="button" className="nse-close" onClick={() => exitHotel()} ref={closeRef} aria-label="Sanal turu kapat">✕ <span>Turu Kapat</span></button>
+              <HotelRoomExplorer
+                apiUrl={apiUrl}
+                selection={tourSelection}
+                onBack={() => setStage("lobby")}
+              />
+            </div>
+          ) : (
           <div className="nse-tour">
             <button type="button" className="nse-close" onClick={exitHotel} ref={closeRef} aria-label="Sanal turu kapat">✕ <span>Turu Kapat</span></button>
             <div className="nse-tour-visual">
-              <img key={`${mode}-${stage}`} src={`${ASSET_BASE}${mode}-${stage === "opening" ? "opening.gif" : "open.webp"}`} alt={stage === "opening" ? "NOVA STAY otelinin cam kapıları yavaşça iki yana açılıyor" : "Açık cam kapıların arkasında aydınlık otel resepsiyonu"} />
+              <div className={`nse-gate nse-gate--tour${doorsOpen ? " nse-gate--opened" : ""}`}>
+                <img src={`${ASSET_BASE}hero-entrance.webp`} alt="Cam kapıların arkasından görülen aydınlık ve huzurlu NOVA STAY resepsiyonu" />
+                {glassDoors()}
+              </div>
               <span className="nse-tour-mark">NOVA STAY · {modeName(mode).toUpperCase()}</span>
               <div className="nse-lantern-glow" aria-hidden="true" />
             </div>
             <div className="nse-tour-info" aria-live="polite">
-              <span className="nse-eyebrow">SANAL OTEL TURU · GİRİŞ</span>
-              <h3>{stage === "opening" ? "Kapılar açılıyor…" : "NOVA STAY’e hoş geldiniz."}</h3>
-              <p>{stage === "opening" ? "Zeytin ağaçlarının arasından lobimize doğru ilerliyorsunuz." : "Doğal taş, yumuşak aydınlatma ve dingin bir karşılama… Şimdi odalarımızı keşfedebilirsiniz."}</p>
-              {stage === "opening" ? <div className="nse-progress" aria-hidden="true"><span /></div> : (
-                <div className="nse-actions nse-tour-actions">
-                  <a className="nse-primary" href="#rooms" onClick={exitHotel}>Odaları Keşfet</a>
-                  <a className="nse-secondary" href="#booking" onClick={exitHotel}>Hızlı Rezervasyon</a>
-                </div>
+              {stage === "opening" ? (
+                <>
+                  <span className="nse-eyebrow">SANAL OTEL TURU · GİRİŞ</span>
+                  <h3>Kapılar açılıyor…</h3>
+                  <p>Zeytin ağaçlarının arasından resepsiyona doğru ilerliyorsunuz.</p>
+                  <div className="nse-progress" aria-hidden="true"><span /></div>
+                </>
+              ) : (
+                <>
+                  <HotelReception
+                    apiUrl={apiUrl}
+                    initialCheckIn={initialCheckIn}
+                    initialCheckOut={initialCheckOut}
+                    initialGuests={initialGuests}
+                    onRoomsFound={viewAvailableRooms}
+                  />
+                  <div className="nse-actions nse-tour-actions">
+                    <a className="nse-secondary" href="#booking" onClick={() => exitHotel(false)}>Hızlı Rezervasyon</a>
+                  </div>
+                </>
               )}
               <div className="nse-mode-title">Ortam ışığını değiştir</div>
               {switcher(true)}
-              <span className="nse-hint">İki görünüm, tek otel. Rezervasyon sürecimiz değişmedi.</span>
+              <span className="nse-hint">Aynı otel, aynı rezervasyon sistemi. Bu ekran sadece keşfi kolaylaştırır.</span>
             </div>
           </div>
+          )}
         </div>
       )}
     </section>

@@ -1,0 +1,37 @@
+/* NOVA STAY - Reception experience. nsr-* scoped to avoid global CSS collisions. */
+.nsr{width:100%;color:#204638;text-align:left;}
+.nsr-eyebrow{font-size:10px;color:#ae8c59;letter-spacing:2px;font-weight:800;}
+.nsr h3{font:500 clamp(25px,2.7vw,36px)/1.22 'Playfair Display',Georgia,serif;margin:13px 0 11px;letter-spacing:-.015em;color:#183d35;}
+.nsr-lead{color:#66776d;font-size:14px;line-height:1.75;margin:0 0 20px;}
+.nsr-form{background:linear-gradient(140deg,#fff,#faf5ed);border:1px solid #ded5c6;border-radius:15px;padding:18px;box-shadow:0 9px 26px rgba(38,48,33,.06);}
+.nsr-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-bottom:12px;}
+.nsr-field{display:flex;flex-direction:column;gap:7px;min-width:0;margin:0;color:#314e41;font-weight:700;font-size:12px;}
+.nsr-field input,.nsr-field select{display:block;min-width:0;max-width:100%;width:100%;height:44px;padding:0 10px;border:1px solid #d4d2c9;border-radius:7px;background:white;color:#183d35;font:500 14px 'DM Sans',sans-serif;}
+.nsr-field input:focus-visible,.nsr-field select:focus-visible,.nsr button:focus-visible{outline:3px solid #c5a77c;outline-offset:2px;}
+.nsr-form-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;flex-wrap:wrap;}
+.nsr-nights{color:#777868;font-size:12px;}
+.nsr-search,.nsr-discover{min-height:44px;border-radius:8px;border:1px solid #224b3c;background:#224b3c;color:white;font-size:13px;font-weight:800;padding:11px 17px;cursor:pointer;transition:transform .2s ease,background .2s ease;}
+.nsr-search:hover,.nsr-discover:hover{transform:translateY(-1px);background:#376952;}
+.nsr-search:disabled{opacity:.6;cursor:progress;transform:none;}
+.nsr-error{margin:12px 0 0!important;padding:12px 14px;border-radius:9px;background:#fff3f1;color:#8c3226!important;border:1px solid #e3b7a9;font-size:13px!important;line-height:1.5;}
+.nsr-availability{margin-top:18px;padding:15px;background:#f4f1ea;border:1px solid #e3dacb;border-radius:13px;}
+.nsr-availability-header{display:flex;align-items:flex-start;justify-content:space-between;gap:9px;flex-wrap:wrap;margin-bottom:12px;}
+.nsr-availability-header strong{font-size:13px;color:#214638;}
+.nsr-room-list{display:grid;gap:9px;max-height:258px;overflow:auto;padding:1px 4px 1px 1px;}
+.nsr-room{display:grid;grid-template-columns:87px 1fr;align-items:stretch;gap:12px;padding:8px;background:#fff;border:1px solid #e9e2d8;border-radius:10px;min-width:0;}
+.nsr-room img,.nsr-room-placeholder{width:87px;height:85px;border-radius:7px;object-fit:cover;display:block;background:linear-gradient(135deg,#e3d7c1,#9fbea9);}
+.nsr-room-placeholder{display:grid;place-items:center;font-size:28px;color:#446a53;}
+.nsr-room-details{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px;}
+.nsr-room-details strong{font-size:14px;color:#203f32;}
+.nsr-room-details>span{font-size:11px;color:#687a70;}
+.nsr-room-details .nsr-price{font-size:13px;color:#375344;font-weight:800;}
+.nsr-room-details .nsr-price small{font-size:11px;color:#778378;font-weight:400;}
+.nsr-discover{margin-top:14px;width:100%;display:flex;align-items:center;justify-content:center;gap:12px;}
+.nsr-discover span{font-size:17px;}
+.nsr-empty{font-size:13px!important;color:#66766e!important;margin:0!important;line-height:1.6;}
+.nsr-note{font-size:11px!important;color:#888c7d!important;line-height:1.6!important;margin-top:13px!important;}
+/* When the reception has results, allow the whole modal to scroll inside viewport. */
+.nse-tour .nse-tour-info:has(.nsr){justify-content:flex-start;padding:clamp(22px,3.4vw,44px);}
+.nse-tour .nse-tour-visual:has(+ .nse-tour-info .nsr) img{object-fit:cover;}
+@media(max-width:480px){.nsr-fields{grid-template-columns:1fr;}.nsr-form{padding:14px;}.nsr-form-footer{align-items:stretch;}.nsr-search{width:100%;}.nsr-room{grid-template-columns:75px 1fr;}.nsr-room img,.nsr-room-placeholder{width:75px;height:80px;}}
+@media(prefers-reduced-motion:reduce){.nsr-search,.nsr-discover{transition:none;}}
