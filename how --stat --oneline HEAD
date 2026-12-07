@@ -1,0 +1,6 @@
+warning: in the working copy of 'client/src/App.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/CustomerAuth.jsx', LF will be replaced by CRLF the next time Git touches it
+ client/src/App.jsx          | 43 [32m++++++++++++++++++++++++++++++++++++++++[m[31m---[m
+ client/src/CustomerAuth.jsx |  2 [32m+[m[31m-[m
+ server/index.js             |  1 [32m+[m
+ 3 files changed, 42 insertions(+), 4 deletions(-)

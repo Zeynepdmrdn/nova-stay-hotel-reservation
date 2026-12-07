@@ -1,0 +1,55 @@
+ client/public/entrance/hero-entrance.webp          | Bin [31m0[m -> [32m465634[m bytes
+ client/public/room3d/models/luxury_king_bed.glb    | Bin [31m0[m -> [32m1544264[m bytes
+ .../modern_arm_chair_01/modern_arm_chair_01.bin    | Bin [31m0[m -> [32m240728[m bytes
+ .../modern_arm_chair_01_1k.gltf                    | 268 [32m+++++++++[m
+ .../textures/modern_arm_chair_01_legs_arm_1k.jpg   | Bin [31m0[m -> [32m577931[m bytes
+ .../textures/modern_arm_chair_01_legs_diff_1k.jpg  | Bin [31m0[m -> [32m460937[m bytes
+ .../modern_arm_chair_01_legs_nor_gl_1k.jpg         | Bin [31m0[m -> [32m560864[m bytes
+ .../textures/modern_arm_chair_01_pillow_arm_1k.jpg | Bin [31m0[m -> [32m321223[m bytes
+ .../modern_arm_chair_01_pillow_diff_1k.jpg         | Bin [31m0[m -> [32m228851[m bytes
+ .../modern_arm_chair_01_pillow_nor_gl_1k.jpg       | Bin [31m0[m -> [32m302377[m bytes
+ .../modern_coffee_table_02.bin                     | Bin [31m0[m -> [32m882992[m bytes
+ .../modern_coffee_table_02_1k.gltf                 | 262 [32m+++++++++[m
+ .../modern_coffee_table_02_base_diff_1k.jpg        | Bin [31m0[m -> [32m153120[m bytes
+ .../modern_coffee_table_02_base_nor_gl_1k.jpg      | Bin [31m0[m -> [32m119341[m bytes
+ .../modern_coffee_table_02_base_rough_1k.jpg       | Bin [31m0[m -> [32m220354[m bytes
+ .../modern_coffee_table_02_wood_diff_1k.jpg        | Bin [31m0[m -> [32m710960[m bytes
+ .../modern_coffee_table_02_wood_nor_gl_1k.jpg      | Bin [31m0[m -> [32m340139[m bytes
+ .../modern_coffee_table_02_wood_rough_1k.jpg       | Bin [31m0[m -> [32m523840[m bytes
+ .../models/potted_plant_01/potted_plant_01.bin     | Bin [31m0[m -> [32m5345188[m bytes
+ .../models/potted_plant_01/potted_plant_01_1k.gltf | 430 [32m++++++++++++++[m
+ .../textures/potted_plant_01_leaves_diff_1k.jpg    | Bin [31m0[m -> [32m124730[m bytes
+ .../textures/potted_plant_01_leaves_nor_gl_1k.jpg  | Bin [31m0[m -> [32m177105[m bytes
+ .../textures/potted_plant_01_leaves_rough_1k.jpg   | Bin [31m0[m -> [32m91706[m bytes
+ .../textures/potted_plant_01_pot_diff_1k.jpg       | Bin [31m0[m -> [32m204900[m bytes
+ .../textures/potted_plant_01_pot_nor_gl_1k.jpg     | Bin [31m0[m -> [32m200349[m bytes
+ .../textures/potted_plant_01_pot_rough_1k.jpg      | Bin [31m0[m -> [32m173192[m bytes
+ client/public/room3d/textures/balcony-vista.jpg    | Bin [31m0[m -> [32m161680[m bytes
+ client/public/room3d/textures/fabric-height.jpg    | Bin [31m0[m -> [32m277432[m bytes
+ .../room3d/textures/limestone-floor-color.jpg      | Bin [31m0[m -> [32m73206[m bytes
+ .../room3d/textures/limestone-floor-height.jpg     | Bin [31m0[m -> [32m76965[m bytes
+ .../room3d/textures/limestone-floor-normal.jpg     | Bin [31m0[m -> [32m126278[m bytes
+ .../room3d/textures/limestone-floor-roughness.jpg  | Bin [31m0[m -> [32m92814[m bytes
+ client/public/room3d/textures/linen-bump.png       | Bin [31m0[m -> [32m624205[m bytes
+ client/public/room3d/textures/linen-cream.jpg      | Bin [31m0[m -> [32m154308[m bytes
+ client/public/room3d/textures/oak-floor-height.jpg | Bin [31m0[m -> [32m60136[m bytes
+ client/public/room3d/textures/oak-floor.jpg        | Bin [31m0[m -> [32m103273[m bytes
+ client/public/room3d/textures/olive-velvet.jpg     | Bin [31m0[m -> [32m154339[m bytes
+ client/public/room3d/textures/plaster.jpg          | Bin [31m0[m -> [32m75487[m bytes
+ client/public/room3d/textures/rug-natural.jpg      | Bin [31m0[m -> [32m154325[m bytes
+ client/public/room3d/textures/rug-weave-color.jpg  | Bin [31m0[m -> [32m180568[m bytes
+ client/public/room3d/textures/rug-weave-height.jpg | Bin [31m0[m -> [32m340516[m bytes
+ .../room3d/textures/walnut-panels-height.jpg       | Bin [31m0[m -> [32m277418[m bytes
+ client/public/room3d/textures/walnut-panels.jpg    | Bin [31m0[m -> [32m276214[m bytes
+ client/src/App.jsx                                 |  18 [32m+[m[31m-[m
+ client/src/HotelEntrance.css                       |  34 [32m++[m
+ client/src/HotelEntrance.jsx                       |  92 [32m++[m[31m-[m
+ client/src/HotelReception.css                      |  37 [32m++[m
+ client/src/HotelReception.jsx                      | 141 [32m+++++[m
+ client/src/HotelRoomExplorer.css                   |  94 [32m+++[m
+ client/src/HotelRoomExplorer.jsx                   | 206 [32m+++++++[m
+ client/src/RoomWalk3D.css                          |  63 [32m++[m
+ client/src/RoomWalk3D.jsx                          | 645 [32m+++++++++++++++++++++[m
+ client/src/VirtualLobby.css                        | 384 [32m++++++++++++[m
+ client/src/VirtualLobby.jsx                        |  54 [32m++[m
+ 54 files changed, 2710 insertions(+), 18 deletions(-)

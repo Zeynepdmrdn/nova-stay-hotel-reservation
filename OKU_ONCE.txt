@@ -1,0 +1,11 @@
+NOVA STAY - Commit 21 toast ve ses iyilestirmesi
+
+1) Bu ZIP icindeki client/src/AdminDashboard.jsx ve client/src/AdminDashboard.css dosyalarini projenizdeki client/src klasorune kopyalayip mevcut dosyalarin uzerine yazin.
+2) Backend ve React terminalini yeniden baslatin. Yeniden npm install yapmaniz gerekmez.
+3) Yonetim paneline girin, Canli bildirim bagli yazisini kontrol edin.
+4) Bildirim sesini ac dugmesine bir kez tiklayin. Kisa bir onizleme sesi duymalısınız.
+5) Baska sekmede rezervasyon olusturun. Sag ustte bildirim 6 saniye gorunur ve ses calar.
+6) Bu, halen 21. commit'in parcasi; test etmeden commit atmayin.
+
+Tarayici ses izni: Ses kullanici tiklamasi olmadan acilmaz. Sesi acmaniz gerekebilir.
+Yalnizca client dosyalari degisir; server kodu ve veritabani ayni kalir.

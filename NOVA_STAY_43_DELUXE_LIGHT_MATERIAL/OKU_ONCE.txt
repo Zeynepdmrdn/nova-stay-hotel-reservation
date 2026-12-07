@@ -1,0 +1,30 @@
+NOVA STAY 43 - DELUXE LIGHT & MATERIAL QUALITY PASS
+
+Yalnizca 42. surum kuruluysa yukleyin. ZIP klasorunu projenin ana dizinine koyun.
+
+1) Terminal (proje ana dizini):
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_43_DELUXE_LIGHT_MATERIAL\kur.ps1
+2) Derleme:
+   cd client
+   npm.cmd run build
+   cd ..
+3) Tarayici: http://localhost:5173 (Ctrl+Shift+R)
+   Resepsiyon > Musait Odalar > Deluxe Oda > 3D Gezi
+
+KONTROL EDILECEKLER
+- Sag ustte DELUXE 43 yazisi
+- Yeni acik bej tas zemin, kumas halida daha net doku
+- Daha dogal metal/ahsap cam yansimalari ve golge kontrasti
+- 4/4 mobilya model gostergesi (indirilmisse)
+- W/A/S/D, fareyle bakis, oklar, fare tekerlegi ile fiziksel ilerleme
+- Mobilyalarin icinden gecmeme, yatak modu, odayi secme
+- Musaitlik sorgusunun calismasi (DB/Backend ayrica acik olmali)
+
+Geri almak icin: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_43_DELUXE_LIGHT_MATERIAL\Geri_Al.ps1
+
+SINIRLAR
+Bu, 42 uzerine sahne isiklandirma ve malzeme kalitesi guncellemesidir. Yeni bir
+profesyonel taranmis/Blender'da elle modellenmis oda DEGiLDiR. Gercekci oda fotografinin
+birebir kopyasi veya 9/10 fotogercekcilik garantisi degildir. Canli 3D kaliteyi
+masaustu ve mobilde test edin. Bu paket yalnizca src'deki RoomWalk3D dosyalarini
+ve yeni texture dosyalarini degistirir; veritabani veya rezervasyon akisina dokunmaz.

@@ -1,0 +1,46 @@
+NOVA STAY – 39. GELISTIRME / DELUXE ODA ICIN GERCEK 3B GEZI
+============================================================
+
+BU SURUMUN AMACI
+- Fotoğraf büyüterek sahte ilerleme DEGIL.
+- Deluxe oda icinde 4 farkli 3B kamera konumuna gecis.
+- Fare ile saga/sola/yukari/asagi bakma, telefonda parmakla bakma.
+- Ekran altindaki Ileri / Geri veya konum butonlari.
+- 3B sahne uzerindeki altin cerceveli ok/isaretlere dokunma.
+- Sadece Deluxe oda icin tur: diger oda tiplerine ayni oda kopyalanmaz.
+- 'Bu Odayi Sec' mevcut rezervasyon formuna doner, API'ye dokunulmaz.
+
+GERCEKLIK DUZEYI
+Bu, Three.js ile olusturulmus 3B bir MEKAN PROTOTIPIDIR; fotograf taramasi
+veya 360 derece panorama DEGILDIR. Geometrik olarak gercek yeri degistirir;
+ancak son fotogercekci varlik/gorsel iyilestirmeleri bu surumde yoktur.
+
+KURULUM
+1. Bu klasoru hotel-reservation-system proje ana klasorune koyun.
+2. VS Code terminali proje ana klasorunde olsun.
+3. Sunu calistirin:
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_39_3D_ODA_GEZISI\kur.ps1
+
+4. Ardindan:
+cd client
+npm.cmd run build
+cd ..
+
+5. Backend + frontend acikken tarayicida:
+   Otelin Kapisini Ac > Tarih / misafir sec > Uygun Odalari Bul
+   > Uygun Odalari Kesfet > Deluxe Oda > Odaya Gir / 3B Gezi
+
+KONTROLLER
+- Fareyle veya dokunarak saga/sola/yukari/asagi bakin.
+- Ekranin altinda Ileri/Geri ve dort konum dugmesi var.
+- Yerdeki altin halkali isaretlere tiklayinca o noktaya gidilir.
+- Klavyeyle yukari/asagi: ileri/geri. Sag/sol: bakis yonu.
+- Zoom HIC YOK: her adim odadaki 3B kamera konumunu degistirir.
+
+GUVENLIK
+- PS1 once eski HotelRoomExplorer.jsx ve package dosyalarinin yedegini alir.
+- Kaynak kodlar ancak npm install three basarili olunca degisir.
+- Server, veritabani, rezervasyon tablolari degismez.
+- ZIP'i, kurulum klasorunu ve yedekleri git add . ile eklemeyin.
+- Test tamamlanmadan commit atmayin.

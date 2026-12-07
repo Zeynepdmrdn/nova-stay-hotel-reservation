@@ -1,0 +1,57 @@
+NOVA STAY - COMMIT 21: Socket.IO ile canli admin bildirimleri
+
+0) ONEMLI: VS Code / terminali proje ana klasorunde ac.
+   C:\Users\Lenovo\OneDrive\Desktop\hotel-reservation-system
+
+1) ZIP'teki 'server' ve 'tools' klasorlerini projenin ana klasorune KOPYALA VE BIRLESTIR.
+   Mevcut server veya client klasorunu SILME.
+   Yeni dosyalar: server/realtime.js ve tools/apply-21.cjs
+
+2) Ana klasorden:
+   node tools/apply-21.cjs
+   Bu kod yalnizca mevcut server/index.js, server/routes/admin.js,
+   client/src/AdminDashboard.jsx ve AdminDashboard.css dosyalarina
+   kucuk eklemeler yapar. Once uyumluluk kontrolu yapar.
+   Eski dosyalar Windows'un Temp klasorunde yedeklenir.
+
+3) Yeni paketleri kur:
+   cd server
+   npm.cmd install socket.io
+   npm.cmd test
+   cd ..
+   cd client
+   npm.cmd install socket.io-client
+   cd ..
+
+4) PostgreSQL'in calistigini kontrol et:
+   & "C:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" -D "$env:USERPROFILE\pgdata-novastay" status
+   Gerekiyorsa baslat:
+   & "C:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" -D "$env:USERPROFILE\pgdata-novastay" -l "$env:USERPROFILE\pgdata-novastay\server.log" start
+
+5) Iki terminal ac:
+   TERMINAL A, ana klasor: node server/index.js
+   TERMINAL B, ana klasor: cd client ; npm.cmd run dev
+
+6) Test: http://localhost:5173/
+   - Bir tarayici sekmesinde Yonetim'e gir, admin hesabiyla giris yap.
+   - Panelde 'Canli bildirim bagli' mesajini gor.
+   - Baska sekmede misafir olarak test rezervasyonu olustur.
+   - Admin sekmesinde sayfa yenilemeden 'Yeni rezervasyon #...' bildirimi
+     ve tablonun/istatistiklerin otomatik yenilendigini gor.
+   - Istersen bir test rezervasyonunu onayla; diger acik admin sekmesi
+     otomatik yenilenir.
+
+7) Testler basariliysa ana klasorden (git status'u once kontrol et):
+   git add server/realtime.js server/index.js server/routes/admin.js client/src/AdminDashboard.jsx client/src/AdminDashboard.css tools/apply-21.cjs server/package.json server/package-lock.json client/package.json client/package-lock.json
+   git status --short
+   git commit -m "feat: add secure live admin reservation notifications"
+   git push origin main
+
+NOTLAR:
+- Socket.IO admin JWT'sini ve admin rolunu PostgreSQL'den dogrular.
+- Bildirim mesajlarinda misafir adi/e-posta/telefon bulunmaz.
+- Backend sunucusunu yeniden baslatmak gerekir.
+- Socket.IO baglantisi kesilirse panelde baglanti uyarisi gorunur.
+- Uygulama zaten testlerden gectigi icin bunlari tekrar kontrol ediyoruz.
+- Kullaniciya ozel bildirimler bir sonraki asamada kullanici-rezervasyon
+  iliskisi ve sahiplik kontroluyle birlikte eklenecektir.

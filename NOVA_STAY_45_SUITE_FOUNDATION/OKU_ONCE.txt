@@ -1,0 +1,42 @@
+NOVA STAY 45 — SUITE 3D FOUNDATION
+
+THIS IS A WORKING-SCENE UPGRADE, NOT A 9/10 PHOTOREALISTIC HOTEL RENDER.
+We do not claim the new sofa is a professional scanned GLB. It has more
+rounded 3D textile geometry, while the armchair/table/plant use real
+Poly Haven textured glTF files installed in previous releases.
+
+Changes:
+ - Suite footprint now 9.6 x 11.5m (110.4 sq m), not 11.4 x 13.2m.
+ - Correctly sized partition walls, a 2.5m walkway and separate bedroom.
+ - Lounge: softer 3-seater upholstered sofa with detailed cushions,
+   real imported armchair, coffee table, lighting and cream rug.
+ - Bedroom: wardrobe, bedside tables, king bed and media console.
+ - Minibar area with 3D fridge and kettle and cups.
+ - Collision barriers built from suite furniture placement; imported
+   models update their collision bounds when loaded.
+ - No changes to the Deluxe scene, Standard scene design, API, database,
+   reception, booking, or package.json.
+
+SAFETY
+Place this entire extracted folder in the project root. Run only on
+feature/realistic-room-foundation (the installer checks the branch).
+Use PowerShell from the project root:
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_45_SUITE_FOUNDATION\kur.ps1
+cd client
+npm.cmd run build
+cd ..
+
+Then open http://localhost:5173 if the servers are already running.
+Visit the hotel experience -> available Suite -> 3D walk.
+
+TEST (don't commit until these work):
+ 1. Walk W/A/S/D from lounge through the partition into the bedroom.
+ 2. Move around the sofa, imported chair and coffee table; no clipping.
+ 3. Visit minibar and wardrobe. Check visual placement and scale.
+ 4. Verify room availability and choose-the-room booking flow.
+ 5. If anything breaks, run the included Geri_Al.ps1.
+
+Expect a scene-layout quality improvement, NOT a finished photorealistic
+Blender scene. Future visual upgrades require authored optimized GLB meshes
+and baked lighting. Keep the current graphics expectations realistic.

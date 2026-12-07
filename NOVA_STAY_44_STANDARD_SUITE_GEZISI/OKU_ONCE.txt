@@ -1,0 +1,31 @@
+NOVA STAY 44 — STANDARD + SUITE: IKI FARKLI GEZILEBILIR 3D ODA
+
+NE VAR?
+- Standard: kompakt queen yatak, acik mese dokulari, kucuk okuma alani.
+- Suite: ayri oturma bolumu + aradaki gercek gecis + king yatak odasi.
+- Yeni mekanlar THREE.JS 3D'dir; fotograflar odayi temsil etmez.
+- W/A/S/D, fare bakis, yon tuslari, tekerlekle FIZIKSEL hareket.
+- Bilesen, 43'te zaten kurulu dokulari ve 40'taki lisansli GLTF varliklarini tekrar kullanir.
+- Deluxe 43 dosyasi, server, Postgres ve rezervasyon API'si DEGISMEZ.
+- Müsait olmayan odalar için kapı gösterilmez: liste mevcut API'den gelir.
+
+KURULUM (ZIP ayiklandiktan sonra klasoru proje ana dizinine koyun):
+cd C:\Users\Lenovo\OneDrive\Desktop\hotel-reservation-system
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_44_STANDARD_SUITE_GEZISI\kur.ps1
+cd client
+npm.cmd run build
+cd ..
+
+TEST: http://localhost:5173 ac -> otel kapisi -> resepsiyon -> müsait odalar.
+Standard -> Odaya Gir -> fiziksel yurume -> Geri -> Suite -> Odaya Gir ->
+aradaki acikliktan yatak odasina yurume -> Bu Odayi Sec -> rezervasyon formu.
+Standard/Suite listede yoksa veritabanindaki oda adlarini ve musaitlik sonucu kontrol edin.
+
+GERI AL:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_44_STANDARD_SUITE_GEZISI\Geri_Al.ps1
+
+NOT: Kullanicinin bilgisayarinda canli 3D goruntu henuz dogrulanmadi.
+Bu iki oda ilk gezilebilir prototiptir. Fotogerceklik iddiasi degildir;
+Deluxe 43'teki kaliteden tekrar kullanilan dokular ve model akisiyla yararlanir.
+Yeni profesyonel model ve detaylar final grafik kalite gecisinde yapilabilir.
+Git'e sadece client/src/HotelRoomExplorer.jsx ve client/src/RoomWalkOther3D.jsx ekleyin.

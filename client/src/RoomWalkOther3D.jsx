@@ -6,7 +6,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import "./RoomWalk3D.css";
 
 /*
- * NOVA STAY 44 — Standard & Suite.
+ * NOVA STAY 45 — Suite foundation (Standard unchanged).
  * Two DISTINCT 3D spaces; one reusable movement / collision engine.
  * No hotel-room photo planes, no image-scale zoom, no new booking endpoints.
  * Existing Deluxe 43 remains unchanged.
@@ -28,19 +28,11 @@ const configurations = {
     ],
   },
   suite: {
-    name: "SUITE", title: "Suite Oda", tagline: "Ayrı oturma bölümü ve yatak odası arasında gezin.",
-    width: 11.4, depth: 13.2, ceiling: 3.5,
-    start: [0.05, 5.38],
-    barriers: [
-      [-5.48, -1.25, -0.48, -0.26], // partition left
-      [1.42, 5.48, -0.48, -0.26],  // partition right
-      [-4.42, -2.16, 1.12, 4.00], // living sofa
-      [-1.43, 0.18, 2.05, 3.55],  // coffee table
-      [1.36, 2.76, 1.44, 3.02],   // armchair
-      [1.88, 5.24, -4.75, -1.40], // king bed
-      [4.42, 5.42, 2.0, 4.58],    // console
-      [-5.25, -4.24, -5.82, -4.69], // plant
-    ],
+    name: "SUITE", title: "Suite Oda", tagline: "Ayrı oturma salonundan yatak odasına gerçekten yürüyün.",
+    // More believable ~110 m2 suite, with 2 clear zones and a 2.5m passage.
+    width: 9.6, depth: 11.5, ceiling: 3.25,
+    start: [0, 4.85],
+    barriers: [], // Suite barriers are generated from its actual 3D furniture layout below.
   },
 };
 
@@ -57,12 +49,12 @@ function makeRoom(spec, kind) {
     return tex;
   };
   const simple = (c, rough = .7, metal = 0) => new THREE.MeshStandardMaterial({color: c, roughness: rough, metalness: metal});
-  const ivory = simple(0xf5eee4, .92);
-  const white = simple(0xfffaf1, .94);
+  const ivory = simple(kind === "suite" ? 0xe7d6c2 : 0xf5eee4, .92);
+  const white = simple(kind === "suite" ? 0xf1e6d7 : 0xfffaf1, .94);
   const brass = simple(0xa77c45, .38, .68);
   const bronze = simple(0x45372e, .36, .6);
   const velvet = new THREE.MeshStandardMaterial({ map: tx("olive-velvet.jpg", 2, 2), roughness: .88 });
-  const plaster = new THREE.MeshStandardMaterial({ map: tx("plaster.jpg", 3, 2), roughness: .96 });
+  const plaster = new THREE.MeshStandardMaterial({ map: tx("plaster.jpg", 3, 2), color: kind === "suite" ? 0xdfc7aa : 0xffffff, roughness: .96 });
   const walnut = new THREE.MeshStandardMaterial({ map: tx("walnut-panels.jpg", 2, 2), bumpMap: tx("walnut-panels-height.jpg", 2, 2, false), bumpScale: .008, roughness: .52 });
   const linen = new THREE.MeshStandardMaterial({ map: tx("linen-cream.jpg", 2, 2), bumpMap: tx("fabric-height.jpg", 2, 2, false), bumpScale: .012, roughness: .95 });
   const wool = new THREE.MeshStandardMaterial({ map: tx("rug-weave-color.jpg", 2, 2), bumpMap: tx("rug-weave-height.jpg", 2, 2, false), bumpScale: .01, roughness: .97 });
@@ -85,6 +77,11 @@ function makeRoom(spec, kind) {
     const obj = m(new THREE.SphereGeometry(1, 28, 20), mat, x, y, z, p);
     obj.scale.set(width / 2, height / 2, depth / 2);
     return obj;
+  };
+  const collisionBarriers = kind === "suite" ? [] : spec.barriers.map(b => [...b]);
+  const markCollision = (x, z, width, depth) => {
+    collisionBarriers.push([x-width/2, x+width/2, z-depth/2, z+depth/2]);
+    return collisionBarriers.length - 1;
   };
   const {width: W, depth: D, ceiling: H} = spec;
   const back = -D / 2;
@@ -234,40 +231,134 @@ function makeRoom(spec, kind) {
     rounded(.06,1.08,1.35,.02,linen,side-.15,1.95,2.36);
     box(.066,.92,.03,brass,side-.20,1.95,2.36);
   } else {
-    // Suite is architecturally distinct: a lounge and a bedroom separated
-    // by a REAL dividing wall with a 2.67-metre walk-through opening.
-    const doorwayZ=-.37;
-    const openingL=-1.25,openingR=1.42;
-    box(4.43,H,.18,plaster,-(side-4.43/2),H/2,doorwayZ);
-    box(4.28,H,.18,plaster,(side-4.28/2),H/2,doorwayZ);
-    box(openingR-openingL,.25,.20,walnut,(openingL+openingR)/2,H-.13,doorwayZ);
-    box(.055,H,.23,brass,openingL,H/2,doorwayZ);
-    box(.055,H,.23,brass,openingR,H/2,doorwayZ);
-    // King bed in sleeping zone, far from the lounge.
-    box(.075,2.8,4.45,walnut,side-.16,1.55,-3.22);
-    createBed(3.38,-3.12,true);
-    for(const z of [-4.90,-1.40]) bedside(4.97,z);
-    rounded(3.75,.02,3.62,.007,wool,2.08,.016,-3.09).castShadow=false;
-    // Living zone: substantial lounge sofa, separate table, floor lamp, media wall.
-    rounded(1.42,.23,2.70,.09,walnut,-3.29,.32,2.60);
-    rounded(1.43,.29,2.68,.09,linen,-3.29,.61,2.60);
-    rounded(.22,.78,2.72,.08,velvet,-4.06,.94,2.60);
-    for(const z of [1.68,2.61,3.53]) cushion(-3.40,.84,z,.86,.38,.78,linen);
-    rounded(3.45,.02,3.42,.01,wool,-.54,.018,2.78).castShadow=false;
-    fallback.table=coffee(-.58,2.73);
-    fallback.chair=chair(2.03,2.31);
-    fallback.plant=indoorPlant(-4.72,-5.31);
-    consoleUnit(4.94,3.20,2.23);
-    assets.push({id:"modern_coffee_table_02",x:-.58,z:2.73,width:1.0,yaw:.15,hide:"table"});
-    assets.push({id:"modern_arm_chair_01",x:2.03,z:2.31,width:1.08,yaw:-Math.PI/2,hide:"chair"});
-    assets.push({id:"potted_plant_01",x:-4.72,z:-5.31,width:.80,yaw:.15,hide:"plant"});
-    // Warm vertical wall sconces on the suite's interior partition.
-    for(const x of [-3.0,3.0]){
-      box(.045,.70,.06,brass,x,1.88,doorwayZ+.13);
-      const l=new THREE.PointLight(0xffe8c5,.85,3.8,2);l.position.set(x,1.9,doorwayZ+.40);group.add(l);
+    // NOVA STAY 45 / Suite: compact lounge + genuinely separate sleeping room.
+    // The beige/sand, walnut, olive and linen palette remains one consistent interior.
+    const partitionZ = -.42;
+    const leftOpening = -1.25, rightOpening = 1.25;
+    const leftWallWidth = side + leftOpening;
+    const rightWallWidth = side - rightOpening;
+    const leftWallCenter = (-side + leftOpening) / 2;
+    const rightWallCenter = (rightOpening + side) / 2;
+    box(leftWallWidth, H, .16, plaster, leftWallCenter, H/2, partitionZ);
+    box(rightWallWidth, H, .16, plaster, rightWallCenter, H/2, partitionZ);
+    markCollision(leftWallCenter, partitionZ, leftWallWidth, .16);
+    markCollision(rightWallCenter, partitionZ, rightWallWidth, .16);
+    box(rightOpening-leftOpening, .24, .20, walnut, 0, H-.14, partitionZ);
+    for (const x of [leftOpening,rightOpening]) box(.07,H,.21,brass,x,H/2,partitionZ);
+
+    // Continuous walnut feature wall behind the upholstered headboard.
+    const bedX=3.22, bedZ=-3.03;
+    box(.082,2.70,3.74,walnut,side-.15,1.49,bedZ);
+    createBed(bedX,bedZ,true);
+    // Bed footprint is rotated: its length extends along X, width along Z.
+    markCollision(bedX,bedZ,2.70,2.33);
+    for(const z of [bedZ-1.55,bedZ+1.55]){
+      bedside(bedX,z);
+      markCollision(bedX,z,.77,.64);
     }
+    rounded(2.90,.018,3.50,.006,wool,1.85,.018,bedZ).castShadow=false;
+
+    // Bedroom: wardrobe + low media console, not duplicated in the lounge.
+    function wardrobe(x,z){
+      const caseMat=new THREE.MeshStandardMaterial({map:tx("walnut-panels.jpg",1.1,1.3),roughness:.50});
+      const doors=new THREE.MeshStandardMaterial({color:0xd7c7ae,metalness:.02,roughness:.74});
+      rounded(.55,2.40,1.44,.035,caseMat,x,1.20,z);
+      for(const dz of [-.355,.355]){
+        box(.027,2.20,.664,doors,x+.295,1.20,z+dz);
+        rounded(.034,.31,.025,.010,brass,x+.321,1.16,z+dz+(dz<0?.23:-.23));
+      }
+      box(.62,.10,1.52,brass,x,2.45,z);
+    }
+    wardrobe(-4.33,-1.49);
+    markCollision(-4.33,-1.49,.67,1.58);
+    consoleUnit(-4.30,-3.80,1.56);
+    markCollision(-4.30,-3.80,.64,1.72);
+    fallback.plant=indoorPlant(-4.04,-5.00);
+    const bedroomPlantCollider=markCollision(-4.04,-5.00,.66,.66);
+    assets.push({id:"potted_plant_01",x:-4.04,z:-5.00,width:.72,yaw:.13,hide:"plant",collisionIndex:bedroomPlantCollider});
+
+    // Living room: properly proportioned 2.55m sofa (three independent 3D seats).
+    // Soft silhouettes, double seams, armrests, feet and textile bump mapping.
+    const sofaX=-3.34, sofaZ=2.30;
+    const upholstery=new THREE.MeshStandardMaterial({
+      map:tx("linen-cream.jpg",2.5,3),
+      bumpMap:tx("fabric-height.jpg",2.5,3,false),bumpScale:.007,
+      roughness:.94,color:0xe3d2bf,
+    });
+    const accent=new THREE.MeshStandardMaterial({
+      map:tx("olive-velvet.jpg",2,2),roughness:.89,color:0xaec0a8,
+    });
+    // Long dimension follows Z; occupants face the center of the suite (+X).
+    rounded(1.63,.20,2.68,.085,walnut,sofaX,.24,sofaZ);
+    for(const z of [sofaZ-1.04,sofaZ,sofaZ+1.04]){
+      rounded(1.36,.29,.87,.13,upholstery,sofaX+.06,.53,z);
+      rounded(.26,.78,.83,.105,upholstery,sofaX-.64,.91,z);
+    }
+    for(const z of [sofaZ-1.18,sofaZ+1.18]){
+      rounded(1.67,.39,.21,.085,upholstery,sofaX,.67,z);
+      cylinder(.037,.037,.16,brass,sofaX-.51,.10,z);
+      cylinder(.037,.037,.16,brass,sofaX+.51,.10,z);
+    }
+    for(const z of [sofaZ-.73,sofaZ+.74]){
+      const pillow=rounded(.42,.42,.14,.07,accent,sofaX-.28,.92,z);
+      pillow.rotation.y=z>sofaZ?.19:-.13;
+    }
+    const sofaCollider=markCollision(sofaX,sofaZ,1.78,2.94);
+    // Distinct beige woven lounge rug.
+    rounded(3.60,.017,3.46,.008,wool,-.42,.017,2.36).castShadow=false;
+
+    // True textured glTF models from the existing Poly Haven CC0 library.
+    fallback.table=coffee(-.52,2.48);
+    const tableCollider=markCollision(-.52,2.48,1.02,1.03);
+    fallback.chair=chair(2.14,2.30);
+    const chairCollider=markCollision(2.14,2.30,1.18,1.17);
+    assets.push({id:"modern_coffee_table_02",x:-.52,z:2.48,width:1.06,yaw:.15,hide:"table",collisionIndex:tableCollider});
+    assets.push({id:"modern_arm_chair_01",x:2.14,z:2.30,width:1.12,yaw:Math.PI/2,hide:"chair",collisionIndex:chairCollider});
+    // TV and lounge console occupy only the RIGHT wall, facing the couch.
+    consoleUnit(4.12,1.40,1.68);
+    markCollision(4.12,1.40,.72,1.80);
+
+    // Practical minibar: actual three-dimensional cabinet, fridge door, shelf, kettle and cup.
+    function minibar(x,z){
+      rounded(.67,1.07,1.02,.048,walnut,x,.56,z);
+      box(.035,.68,.89,simple(0x888e8b,.44,.50),x-.36,.49,z);
+      rounded(.027,.07,.32,.015,brass,x-.387,.79,z);
+      rounded(.79,.055,1.10,.020,brightStone,x,1.12,z);
+      const kettle=new THREE.Group();
+      kettle.position.set(x,1.15,z+.20);group.add(kettle);
+      m(new THREE.LatheGeometry([
+        new THREE.Vector2(.10,0),new THREE.Vector2(.15,.04),
+        new THREE.Vector2(.17,.16),new THREE.Vector2(.15,.25),
+        new THREE.Vector2(.09,.29),
+      ],24),simple(0x9caca9,.24,.68),0,0,0,kettle);
+      cylinder(.065,.065,.026,bronze,x,1.46,z+.20);
+      const handle=m(new THREE.TorusGeometry(.13,.023,12,28,Math.PI*1.2),bronze,x+.14,1.31,z+.20);
+      handle.rotation.y=Math.PI/2;
+      for(const cupZ of [z-.30,z-.07]){
+        cylinder(.065,.052,.105,ivory,x,1.22,cupZ);
+        m(new THREE.TorusGeometry(.044,.014,9,16),ivory,x+.068,1.22,cupZ).rotation.y=Math.PI/2;
+      }
+    }
+    minibar(4.08,4.61);
+    markCollision(4.08,4.61,.82,1.17);
+    // Lobby-side floor lamp casts a warm pool of light, not a flat white wash.
+    cylinder(.18,.23,.045,bronze,-4.18,.04,4.84);
+    cylinder(.026,.026,1.51,brass,-4.18,.80,4.84);
+    cylinder(.22,.31,.30,linen,-4.18,1.70,4.84);
+    const readingLight=new THREE.PointLight(0xffd8a5,.82,3.5,2);
+    readingLight.position.set(-4.18,1.65,4.84);group.add(readingLight);
+    markCollision(-4.18,4.84,.47,.47);
+
+    // Brand palette: balanced, believable warm lights and real sunlit contact shadows.
+    for(const x of [-2.9,2.9]){
+      box(.055,.62,.055,brass,x,1.96,partitionZ+.15);
+      const s=new THREE.PointLight(0xffd5a7,.62,3,2);
+      s.position.set(x,1.96,partitionZ+.37);group.add(s);
+    }
+    // Model-to-collider association is retained when the real glTF replaces fallback.
+    void sofaCollider;
   }
-  return {group,floor,assets,fallback};
+  return {group,floor,assets,fallback,collisionBarriers};
 }
 
 function canStand(x,z,spec){
@@ -306,6 +397,13 @@ function loadFurniture(room, onCount, cancelled){
       const parent=new THREE.Group();
       parent.position.set(a.x,0,a.z);parent.rotation.y=a.yaw;parent.add(mesh);
       room.group.add(parent);
+      parent.updateWorldMatrix(true,true);
+      if(Number.isInteger(a.collisionIndex) && room.collisionBarriers[a.collisionIndex]){
+        const occupied=new THREE.Box3().setFromObject(parent);
+        if(!occupied.isEmpty()) room.collisionBarriers[a.collisionIndex]=[
+          occupied.min.x,occupied.max.x,occupied.min.z,occupied.max.z
+        ];
+      }
       for(const fallback of room.fallback[a.hide]||[])fallback.visible=false;
       count++;onCount(count);
     },undefined,()=>{
@@ -340,6 +438,7 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
       renderer.shadowMap.type=THREE.PCFSoftShadowMap;
       scene=new THREE.Scene();scene.background=new THREE.Color(0xe3d9cd);
       created=makeRoom(spec,kind);scene.add(created.group);
+      const collisionSpec={...spec,barriers:created.collisionBarriers};
       pmrem=new THREE.PMREMGenerator(renderer);
       environment=new RoomEnvironment();
       env=pmrem.fromScene(environment,.045);
@@ -366,8 +465,8 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         if(norm<.001)return 0;
         const px=camera.position.x,pz=camera.position.z;
         const newX=px+dx/norm*step,newZ=pz+dz/norm*step;
-        if(canStand(newX,pz,spec))camera.position.x=newX;
-        if(canStand(camera.position.x,newZ,spec))camera.position.z=newZ;
+        if(canStand(newX,pz,collisionSpec))camera.position.x=newX;
+        if(canStand(camera.position.x,newZ,collisionSpec))camera.position.z=newZ;
         const distance=Math.hypot(camera.position.x-px,camera.position.z-pz);
         total+=distance;
         return distance;
@@ -403,7 +502,7 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         const pos=new THREE.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
         const ray=new THREE.Raycaster();ray.setFromCamera(pos,camera);
         const hit=ray.intersectObject(created.floor,false)[0];
-        if(hit&&canStand(hit.point.x,hit.point.z,spec))target={x:hit.point.x,z:hit.point.z};
+        if(hit&&canStand(hit.point.x,hit.point.z,collisionSpec))target={x:hit.point.x,z:hit.point.z};
       };
       const wheel=e=>{e.preventDefault();target=null;move(Math.sign(e.deltaY)*-1,0,Math.min(.48,Math.max(.14,Math.abs(e.deltaY)*.0024)));};
       const keyDown=e=>{
@@ -463,8 +562,8 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
           else{
             const x=camera.position.x,z=camera.position.z,step=Math.min(SPEED*dt,len);
             const xx=x+dx/len*step,zz=z+dz/len*step;
-            if(canStand(xx,z,spec))camera.position.x=xx;
-            if(canStand(camera.position.x,zz,spec))camera.position.z=zz;
+            if(canStand(xx,z,collisionSpec))camera.position.x=xx;
+            if(canStand(camera.position.x,zz,collisionSpec))camera.position.z=zz;
             const gained=Math.hypot(camera.position.x-x,camera.position.z-z);
             total+=gained;
             if(gained<.0005)target=null;
@@ -536,7 +635,7 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         <div ref={rootRef} className="nrw-canvas" tabIndex={-1}/>
         {loading&&!error&&<div className="nrw-loading">{spec.title} ve 3B mobilyalar yükleniyor…</div>}
         {error&&<div className="nrw-error" role="alert">{error}</div>}
-        {!error&&<div className="nrw-viewport-top"><span>✦ NOVA STAY</span><span>3B SERBEST GEZİ · {spec.name} 44</span></div>}
+        {!error&&<div className="nrw-viewport-top"><span>✦ NOVA STAY</span><span>3B SERBEST GEZİ · {spec.name} {kind === "suite" ? "45" : "44"}</span></div>}
         {!error&&<div className="nrw-hint"><span className="nrw-hint-icon">✥</span><span>Fareyle etrafına bak<br/>Oklarla veya tekerlekle odanın içinde yürü</span></div>}
         {!error&&<div className="nrw-walk-pad" role="group" aria-label="Oda içinde hareket">
           <Arrow direction="forward" extraClass="nrw-pad-up" label="İleri yürü" onPress={press} onRelease={release}>↑</Arrow>
@@ -544,14 +643,14 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
           <Arrow direction="back" extraClass="nrw-pad-down" label="Geri yürü" onPress={press} onRelease={release}>↓</Arrow>
           <Arrow direction="right" extraClass="nrw-pad-right" label="Sağa yürü" onPress={press} onRelease={release}>→</Arrow>
         </div>}
-        {!error&&<div className="nrw-viewpoint-label"><span className="nrw-dot"/><span>{positionName}</span><small>{metres.toFixed(1)} m yürüdünüz · {loaded}/{kind==="suite"?3:2} ek 3D model</small></div>}
+        {!error&&<div className="nrw-viewpoint-label"><span className="nrw-dot"/><span>{positionName}</span><small>{metres.toFixed(1)} m yürüdünüz · {loaded}/{kind==="suite"?3:2} gerçek glTF model</small></div>}
       </div>
       <div className="nrw-free-controls">
         <span><strong>Gerçek 3B hareket:</strong> W/A/S/D veya yön okları · Fareyle bak · Tekerlekle ileri/geri yürü · Zemine tıkla</span>
         <button type="button" onClick={()=>engineRef.current?.reset()} disabled={!!error}>↺ Girişe dön</button>
       </div>
       <div className="nrw-footer">
-        <p><strong>{spec.title} · 44. Gezilebilir tasarım</strong><span>{kind==="suite"?"Oturma ve yatak bölümleri ayrı; aradaki geçitten yürüyerek ilerleyin.":"Kompakt queen yataklı, açık meşe ve krem tonlarında farklı bir oda."} Rezervasyon mevcut API üzerinden yapılır.</span></p>
+        <p><strong>{spec.title} · {kind === "suite" ? "45. Suite mimari yenilemesi" : "44. Gezilebilir tasarım"}</strong><span>{kind==="suite"?"Ayrı lounge, yatak odası, gardırop ve minibar; aradaki geçitten yürüyerek ilerleyin.":"Kompakt queen yataklı, açık meşe ve krem tonlarında farklı bir oda."} Rezervasyon mevcut API üzerinden yapılır.</span></p>
         <div className="nrw-footer-actions"><button type="button" className="nrw-choose" onClick={onChoose}>Bu Odayı Seç →</button></div>
       </div>
     </section>

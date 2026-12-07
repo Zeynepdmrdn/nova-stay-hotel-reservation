@@ -1,0 +1,47 @@
+NOVA STAY / 26. Gelistirme: Rezervasyon guvenligi
+
+ONEMLI: Bu paket kaynak kod degisiklikleridir. Mevcut server klasorunu SILMEYIN.
+
+GUNCELLENEN DOSYALAR
+ server/index.js
+ server/routes/customerReservations.js
+YENI DOSYALAR
+ server/lib/bookingValidation.js
+ server/tests/bookingValidation.test.js
+ database/026_prevent_double_booking.sql
+
+1) Mevcut proje dosyalarinin bir yedegini alin (ozellikle server/index.js).
+2) ZIP'teki server ve database klasorlerini ana proje klasorune BIRLESTIRIN.
+3) React App.jsx icindeki UYELIK OLMADAN rezervasyon POST'unun JSON govdesinde
+   roomTypeId: selectedRoom.id satirinin yanina su alani ekleyin:
+     guests: Number(guests),
+   Bu guvenlik duzenlemesinden sonra guests gondermeyen eski guest endpoint'i
+   HTTP 400 dondurecek. Giris yapan musterinin /api/customer/reservations
+   isteginde guests zaten olmalidir.
+4) PostgreSQL acikken ana klasorden migration'i CALISTIRIN:
+   & "C:\Program Files\PostgreSQL\19\bin\psql.exe" -h 127.0.0.1 -U postgres -d nova_stay -v ON_ERROR_STOP=1 -f "database/026_prevent_double_booking.sql"
+   Dikkat: SQL dosyasini once kontrol etmeden komutu yazmayin.
+   Bu migration eski rezervasyonlari silmez. Cakisan aktif kayit varsa
+   constraint eklenmez ve hata verir. Mevcut kayitlara dokunmayin.
+5) Backend'i Ctrl+C ile durdurup yeniden baslatin:
+   node server/index.js
+6) Yeni PowerShell terminalinde testleri calistirin:
+   cd server
+   npm.cmd test
+   cd ..
+   Daha once 21 test gectiyse yeni 6 testle 27 beklenir.
+7) Tarayicida 2 kisilik oda arama, guest rezervasyonu, girisli rezervasyon,
+   gecersiz/gecmis tarih testi ve admin ekranini kontrol edin.
+8) Her sey calisiyorsa commit:
+   git add server/index.js server/routes/customerReservations.js server/lib/bookingValidation.js server/tests/bookingValidation.test.js database/026_prevent_double_booking.sql client/src/App.jsx
+   git status --short
+   git commit -m "fix: validate bookings and prevent overlapping reservations"
+   git push origin main
+
+NOT: Veritabani constraint'i SQL duzeyinde cakismalari engeller; uygulamanin
+islem esnasinda 409 Conflict donmesini de ekledik. Zaten var olan farkli
+musteri verileri degistirilmez.
+
+EK GUVENLIK TAKIBI: CORS tum originlere acik; /api/auth tarafinda rate-limit,
+JWT secret ve middleware; Socket.IO auth; admin endpoint'lerinin tamaminda
+rol kontrolu burada incelenmedi. Bunlar icin ilgili dosyalar gerekir.

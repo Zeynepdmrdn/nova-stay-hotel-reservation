@@ -1,0 +1,52 @@
+NOVA STAY 42 - DELUXE POLISH / GERCEKCI ODA CALISMASI (ARA SURUM)
+=================================================================
+
+KONUM: Bu klasoru ZIP'ten cikardiktan sonra hotel-reservation-system
+ANA KLASORUNE kopyala. Eski backend ve frontend terminallerini kapatmana
+gerek yok. PostgreSQL / backend / rezervasyon / .env degismez.
+
+KURULUM (VS Code PowerShell / proje ana klasorunde):
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_42_DELUXE_POLISH\kur.ps1
+
+DERLEME:
+cd client
+npm.cmd run build
+cd ..
+
+SITE: http://localhost:5173 - Ctrl+Shift+R - Deluxe > 3B gezi.
+
+42'DE NELER VAR:
+- Turuncu seramik gorunumlu zemin yerine sicak acik mese parke dokusu.
+- 3D koltuk 180 derece cevrildi ve biraz yeniden konumlandi.
+- Giris sahnesinde gorulen buyuk bej blogun muhtemel kaynagi olan
+  indirilmis yatak varsayilan olarak gizli; temiz 3D alternatif acik.
+- Dilersen alttaki 'Indirilen yatagi goster' butonuyla iki farkli
+  GERCEK 3D yatagi karsilastirabilirsin (hicbiri 2D fotograf degil).
+- Kamera 24 cm'lik carpismali yari cap kullanir: yakin temaslarda
+  duvar / yatak / koltuk icinden gecme riski azalir.
+- Tekerlek fotografa zoom yapmaz: kamerayi odada fiziksel olarak ileri / geri
+  hareket ettirir. W/A/S/D, oklar, fareyle bakma korunur.
+- Sert ve cok parlak isiklar yumusatildi, FOV daha dogal hale getirildi.
+
+DURUST SINIR:
+- Boylece 41'deki bazi somut goze batan hatalari gideriyoruz.
+- Bu TAM fotogercekci Blender sahnesi degildir; duvarlarin / mobilyalarin
+  bir kismi hala Three.js ile olusturuluyor. Nihai gorseli tarayicida test et.
+- Dis balkon manzarasi hala derinlikli dis mekan modeli DEGIL, fondaki
+  fotograf. Odaya serbest yuruyus gercek 3D koordinatlarla devam eder.
+- 41'deki buyuk bej parcanin kesin kaynagi elimizdeki GLB dosyasi olmadan
+  dogrulanamadi; yatak gorunumu degistirici bunu izole etmeyi saglar.
+
+KONTROL LISTESI:
+1. Oda aciliyor mu ve 'DELUXE 42' yaziyor mu?
+2. Koltuk artik odanin icine bakiyor mu? Gerekiyorsa ekran goruntusu cek.
+3. Büyük blok varsayilan temiz yatakta kayboldu mu?
+4. W/A/S/D ve tekerlekle oda icinde ILERLENIYOR mu? Duvar ve yatagin
+   icinden gecilebiliyor mu? (Gecilmemeli.)
+5. Oda kapilarina don -> oda sec -> rezervasyon hala calisiyor mu?
+
+GERI ALMA (proje ana klasorunde):
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_42_DELUXE_POLISH\Geri_Al.ps1
+
+Onceki hali geri almak icin veritabani veya frontend'i sifirlama.
+Git commit'i GORSEL TESTTEN SONRA at.

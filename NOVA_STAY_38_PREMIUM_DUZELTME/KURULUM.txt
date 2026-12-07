@@ -1,0 +1,28 @@
+NOVA STAY - Premium giris ve oda kesfi (38)
+
+NE DEGISTI
+- 480px GIF animasyon kaldirildi; 1672x941 keskin WebP kullaniliyor.
+- Kapilar tek fotografin uzerinde CSS 3D donusleriyle aciliyor. Mimari arka plan asla kareden kareye degismiyor.
+- Gunduz ve aksam ayni resim ve yapida (aksam filtre/isik).
+- Resepsiyondaki 'Uygun Odalari Kesfet' eski kartlara atlamaz.
+- Sadece gercek API sonucunda uygun olan oda tipleri kapilar olarak listelenir.
+- Oda detayinda gorsel, API fiyat/kapasite/aciklama; 'Bu Odayi Sec' ile ayni modalde rezervasyon.
+- API ve veritabani dosyalari DEGISTIRILMEDI.
+
+KURULUM
+1) NOVA_STAY_38_PREMIUM_DUZELTME klasorunu hotel-reservation-system ana klasorune koyun.
+2) Ana klasorde PowerShell: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_38_PREMIUM_DUZELTME\kur.ps1
+3) cd client; npm.cmd run build; cd ..
+4) Backend/Frontend acik -> http://localhost:5173 -> kapidan gir -> resepsiyon -> uygun odalari bul -> odalari kesfet -> rezervasyon.
+
+GIT
+Build ve tarayici kontrolu sonrasi SADECE sunlari ekleyin:
+git add client/src/HotelEntrance.jsx client/src/HotelEntrance.css client/src/HotelRoomExplorer.jsx client/src/HotelRoomExplorer.css client/public/entrance/hero-entrance.webp
+git commit -m "feat: improve immersive hotel flow and sharp entrance visuals"
+git push origin main
+
+NOTLAR
+- Bu sahne gerçek 3D model degil: fotograf + CSS 3D kapilar. Ayrintili incelemeden sonra begenilmeyen animasyonu zorlamayiz.
+- Oda fotograflari mevcut API kaynaklarindan gelir; Unsplash linklerine 1600px istenir.
+- Uyusturulmus/sisli filtre veya GIF kullanilmaz; hareket hassasiyeti olan kisilerde animasyon kapanir.
+- Paket/yedek/kurulum TXT dosyalarini git add . ile eklemeyin.

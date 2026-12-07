@@ -1,0 +1,34 @@
+NOVA STAY — 20. COMMIT: OTOMATIK TESTLER
+
+1) ZIP'i ayiklayin. Icindeki 'server' klasorunu proje ana klasorunde
+   birlestirin. Var olan server klasorunu SILMEYIN.
+
+2) VS Code'da ANA PROJE klasorunden PowerShell:
+
+   cd server
+   npm.cmd install --save-dev jest supertest
+   npm.cmd pkg set "scripts.test=jest --runInBand"
+   npm.cmd test
+
+3) Beklenen: 16 tests passed (test sayisi hocanin asgari 5 sartini asiyor).
+   Hata olursa tam terminal ciktisini paylasin. Testler basarili olmadan
+   commit atmayin.
+
+4) Ana klasore donerek GitHub'a kaydedin:
+
+   cd ..
+   git add server/tests/api.test.js server/jest.config.cjs server/package.json server/package-lock.json
+   git status --short
+   git commit -m "test: add automated authentication and admin API tests"
+   git push origin main
+
+GUVENLIK VE NOTLAR
+- Testlerde gercek PostgreSQL baglantisi kullanilmaz; SQL pool mock'lanir.
+  Yani mevcut rezervasyonlar ve kullanicilar degistirilmez.
+- Gercek .env degistirilmez; yalnizca test surecinde ayri JWT_SECRET atanir.
+- 'node_modules', '.env' ve kurulum.txt dosyasini commit'e eklemeyin.
+- Kullanici hesabinin e-postasi / gercek sifresini test dosyasina yazmayin.
+- Jest/Supertest paketleri devDependency olarak server/package.json'a eklenir.
+- Testler dogrudan auth ve admin route'larini sinar, ancak tum sunucunun
+  ve PostgreSQL'in uctan uca test edildigi anlamina gelmez.
+- 'npm.cmd test' komutu server klasorunde calistirilmalidir.

@@ -1,0 +1,31 @@
+NOVA STAY — 22. COMMIT / MUSTERI KAYIT VE GIRIS
+
+1) ZIP icindeki client/src klasorune gir.
+2) App.jsx, CustomerAuth.jsx, CustomerAuth.css dosyalarini projenin
+   hotel-reservation-system/client/src klasorune kopyala.
+   SADECE App.jsx mevcut dosyayla degistirilecektir.
+   Mevcut AdminDashboard.jsx, AdminDashboard.css ve server klasorune dokunma.
+3) Mevcut backend /api/auth/register, /api/auth/login, /api/auth/me API'leri kullanilir.
+   npm install veya veritabani degisikligi gerekmez.
+4) PostgreSQL / Express / React acik olsun.
+   backend: node server/index.js
+   frontend: cd client && npm.cmd run dev
+5) http://localhost:5173 sayfasinda ust menuden "Giris / Kayit" linkine bas.
+6) Kayit Ol: yeni bir test e-postasi ve en az 8 karakterli test sifresiyle kayit ol.
+7) Giris Yap: ayni e-posta/sifreyle giris yap.
+   Geri donunce "Merhaba, ..." ve "Cikis Yap" gorunmeli.
+8) Cikis Yap ve tekrar giris testini kontrol et.
+9) Mevcut oda arama/rezervasyon ve "Yonetim" baglantisini da kontrol et.
+10) Basariliysa ana proje klasorunde:
+    git add client/src/App.jsx client/src/CustomerAuth.jsx client/src/CustomerAuth.css
+    git status --short
+    git commit -m "feat: add customer registration and login screens"
+    git push origin main
+
+NOTLAR:
+- Musteri giris token'i bu asamada yalnizca React belleginde tutulur;
+  sayfa yenilendiginde yeniden giris gerekir.
+- Mevcut rezervasyon API'si henuz kullanici hesabina baglanmamistir.
+  "Rezervasyonlarim" bir sonraki gelistirmedir.
+- Yonetici panelinin kendi girisi eskisi gibi calismaya devam eder.
+- Asla .env veya node_modules dosyalarini Git'e ekleme.

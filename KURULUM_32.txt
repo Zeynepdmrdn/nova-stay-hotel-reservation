@@ -1,0 +1,37 @@
+NOVA STAY - 32. GELISTIRME (Socket.IO admin oturum guvenligi)
+
+1) VS Code projesinde terminalin ana proje klasorunde olsun:
+   Copy-Item server/realtime.js "$env:TEMP\nova-realtime-before32.js"
+
+2) Bu ZIP'i indir, ayikla ve icindeki server/ klasorunu proje klasorune
+   birlestir. server/realtime.js dosyasini degistir, yeni
+   server/tests/realtimeSecurity.test.js dosyasini ekle.
+   Diger dosyalari DEGISTIRME.
+
+3) Test et:
+   node --check server/realtime.js
+   node --check server/tests/realtimeSecurity.test.js
+   cd server
+   npm.cmd test
+   cd ..
+
+   Beklenen: 4 test dosyasi, 34 test (onceki 27 + yeni 7).
+   Bu sayi mevcut projendeki testlerin sayisina baglidir; tum testler gecmeli.
+
+4) Backend'i yeniden baslat. Admin paneline giris yap ve
+   canli bildirim baglantisinin geldigini kontrol et.
+
+5) Ancak tum testler ve manuel kontroller basariliysa commit at:
+   git add server/realtime.js server/tests/realtimeSecurity.test.js
+   git commit -m "security: revalidate Socket.IO admin sessions"
+   git push origin main
+
+NOTLAR:
+- Bu paket, daha once 30. gun icin hazirlanan ama uygulanmayan guvenlik
+  gelistirmesinin 32. commit icin yeniden paketlenmis halidir.
+- JWT/DB admin rol dogrulamasi baglanti acilirken yapilir.
+- Acik baglanti JWT suresi dolunca kapatilir; rol her 30 saniyede kontrol edilir.
+- Rolun degistigi an ile sonraki kontrol arasinda kisa bir pencere vardir.
+- .env, sifre, JWT anahtari ve node_modules pakette bulunmaz.
+- Yeni dosyalarin projenin mevcut koduyla calistigi, kendi ortamindaki testler
+  tamamlanmadan garanti edilemez.

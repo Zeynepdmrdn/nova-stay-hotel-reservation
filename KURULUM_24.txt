@@ -1,0 +1,35 @@
+NOVA STAY / 24. COMMIT: MUSTERININ KENDI REZERVASYONUNU IPTAL ETMESI
+
+Kopyalanacak dosyalar (dosyalari tek tek degistir, klasorleri silme):
+- server/routes/customerReservations.js
+- server/tests/customerCancellation.test.js (yeni dosya)
+- client/src/MyReservations.jsx
+- client/src/MyReservations.css
+
+Yeni SQL veya npm paketi gerekmiyor. server/index.js ve App.jsx degismeyecek.
+
+Isleyis:
+- JWT gerekli. POST yerine PATCH /api/customer/reservations/:id/cancel.
+- Baska hesabin rezervasyonu: 404; gecersiz ID: 400; izin verilmeyen durum: 409.
+- Sadece henuz baslamamis, pending / confirmed rezervasyonlar iptal edilebilir.
+- Kayit silinmez, status = cancelled olur, oda yeniden musait kalir.
+- Admin'e reservation:updated bildirimi gonderilir.
+
+TEST:
+1) Backend terminalini durdur (Ctrl+C); ana dizinden node server/index.js.
+2) React acik kalsin, F5 ile yenile; gerekli ise tekrar giris yap.
+3) 'Rezervasyonlarim' > gelecek tarihli kendi rezervasyonun > Detayi goster.
+4) 'Rezervasyonu iptal et' > 'Evet, iptal et' ve durumun 'Iptal edildi' oldugunu kontrol et.
+5) Admin panelinde sayfanin kendi kendine guncellendigini de kontrol et.
+6) Yeni terminalde: cd server ; npm.cmd test ; cd ..
+
+Test icin GERCEK rezervasyonunu degil, yeni bir TEST rezervasyonu kullan.
+Baska musteri hesabi ile girince ilk hesabin rezervasyonlarini gormemelisin.
+
+KOD BASARILI CALISIRSA VE ONCEKI COMMIT PUSH EDILDIYSE:
+git add server/routes/customerReservations.js server/tests/customerCancellation.test.js client/src/MyReservations.jsx client/src/MyReservations.css
+git status --short
+git commit -m "feat: let customers cancel their own future reservations"
+git push origin main
+
+NOT: Odemeler demo; gercek iade/odeme entegrasyonu yoktur.

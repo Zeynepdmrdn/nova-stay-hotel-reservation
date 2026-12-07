@@ -1,0 +1,29 @@
+NOVA STAY — 40. GERCEK DOKULU DELUXE / PBR MOBILYA
+====================================================
+AMAC
+39.1 serbest dolasma kontrollerini oldugu gibi koruyarak Deluxe oda goruntusunu
+PBR dokulu gercek glTF mobilyalarla gunceller. Zoom animasyonu degildir.
+
+KURULUM
+1. ZIP'i ayiklayin. NOVA_STAY_40_GERCEKCI_DELUXE klasorunu projenin kokune koyun.
+2. Proje kokundeki PowerShell'de su komutu calistirin:
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_40_GERCEKCI_DELUXE\kur.ps1
+3. cd client; npm.cmd run build; cd ..
+4. Deluxe odaya girin ve oda icerisinde gezinmeye devam edin.
+
+ONEMLI
+Kurulum Poly Haven CC0 3D varliklarini resmi Poly Haven API'sinden internet
+uzerinden indirir. Indirme basarisizsa eski basit mobilyalar yedek goruntu olarak
+kalir, sahne bozulmaz. Sag alt model sayaci 3/3 olunca 3 model de yuklenmis demektir.
+Yatak geometrisi kumas dokusu ve yuvarlatilmis kenarlarla yeniden tasarlandi;
+yatak henuz fotogercekci taranmis GLB degildir.
+
+Kaynak modeller (CC0):
+- https://polyhaven.com/a/modern_arm_chair_01
+- https://polyhaven.com/a/modern_coffee_table_02
+- https://polyhaven.com/a/potted_plant_01
+- https://polyhaven.com/license
+
+Guvenlik: Yalnizca client/src/RoomWalk3D.jsx, RoomWalk3D.css, texture dosyasi
+ve client/public/room3d/models klasoru degisir. Backend, PostgreSQL, rezervasyonlar,
+mevcut JSX Explorer ve API etkilenmez. Once yedek alinmaktadir.

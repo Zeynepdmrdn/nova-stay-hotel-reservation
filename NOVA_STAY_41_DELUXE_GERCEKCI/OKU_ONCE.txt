@@ -1,0 +1,45 @@
+NOVA STAY 41 - DELUXE ODA, GERCEKCI TASARIM GUNCELLEMESI
+=========================================================
+
+Bu paket, mevcut React/Three.js oda gezisini degistirir. Express API, PostgreSQL,
+rezervasyon akisi ve diger otel dosyalari degistirilmez.
+
+KURULUM
+1. Zip'i ac. NOVA_STAY_41_DELUXE_GERCEKCI klasorunu projenin ANA klasorune koy.
+2. VS Code'da proje ana klasorunde asagidaki komutu calistir:
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\NOVA_STAY_41_DELUXE_GERCEKCI\kur.ps1
+
+3. Derle:
+cd client
+npm.cmd run build
+cd ..
+
+4. Frontend calisiyorsa Ctrl+F5 ile yenile; Deluxe > 3B Gezi'yi dene.
+
+Neler degisti?
+- Oda duzeni onayladiginiz referansa yaklastirildi: yatak sagda, TV solda,
+  gercek derinlige sahip balkon kapisi karsida.
+- 10 adet doku dosyasi, daha kaliteli kumas, duvar, parke ve ahsap yuzu.
+- Pencerenin DISINDA bir foto-gercekci manzara goruntusu var; icerisi 3D mesh.
+- Yumusaytilmis, hafif kirisik nevresim-yastik geometrisi ve dolayli isik.
+- Onceki 3 gercek CC0 mobilya modeli aynen kullaniliyor.
+- Uygun olursa 4. CC0 model (kral yatagi) indirilir. Internet/download sorunu
+  olursa 3D gezi devam eder ve yedek yatak modeli gorunur.
+
+ONEMLI GERCEKLIK SINIRI:
+Bu henüz fotogrametri ile taranmis ya da profesyonel Blender/Cycles ile
+hazirlanmis tam foto-gercekci oda DEGiL. Hedefe daha yakin bir ara surumdur.
+Fotograftaki gibi isik/yumusaklik, gercek zamanli 3D render tarafinda daha
+kapsamli modelleme ve doku / isik calismasi gerektirir.
+
+Dikkat: Kapinin/oda gecisinin ve rezervasyonun testini bitirmeden git commit atma.
+Geri almak icin klasorde olusan NOVA_STAY_41_YEDEK_... yedegindeki
+RoomWalk3D.jsx ve RoomWalk3D.css dosyalarini client/src'ye kopyala.
+
+MODEL KAYNAKLARI
+- Kral yatagi (istege bagli indirilir): https://mint.gg/free-3d-models/king-size-bed
+  Lisans: CC0 1.0. Modelin dokulari GLB'ye gomulu.
+- Onceki surumun Poly Haven 3 CC0 modeli korunuyor.
+- Balkon disi manzara: Kullanici tarafindan onaylanan bu sohbetin
+  urettigi NOVA STAY oda referansi gorselinden kirpilmis arka plan.
