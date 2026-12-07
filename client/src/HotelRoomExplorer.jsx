@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import "./HotelRoomExplorer.css";
 import RoomWalk3D from "./RoomWalk3D";
+import RoomWalkOther3D from "./RoomWalkOther3D";
 
 function sharpPhoto(url) {
   if (!url || typeof url !== "string") return "";
@@ -9,7 +10,14 @@ function sharpPhoto(url) {
   catch { return url; }
 }
 
-const canTour = (room) => /deluxe|delüks/i.test(String(room?.name || ""));
+// NOVA STAY 44 - Standard and Suite; choose only room types returned by availability.
+const canTour = (room) => /standard|standart|suite|suit|süit|deluxe|delüks|deluks/i.test(String(room?.name || ""));
+const roomTourKind = (room) => {
+  const n = String(room?.name || "").toLocaleLowerCase("tr-TR");
+  if (/standard|standart/.test(n)) return "standard";
+  if (/suite|suit|süit/.test(n)) return "suite";
+  return "deluxe";
+};
 
 const money = (value) => Number(value || 0).toLocaleString("tr-TR");
 const daysBetween = (start, end) => Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000);
@@ -165,7 +173,9 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
         </>
       )}
 
-      {page === "tour" && <RoomWalk3D room={activeRoom} onBack={() => setPage("explore")} onChoose={() => { setError(""); setPage("checkout"); }} />}
+      {page === "tour" && (roomTourKind(activeRoom) === "deluxe"
+        ? <RoomWalk3D room={activeRoom} onBack={() => setPage("explore")} onChoose={() => { setError(""); setPage("checkout"); }} />
+        : <RoomWalkOther3D room={activeRoom} variant={roomTourKind(activeRoom)} onBack={() => setPage("explore")} onChoose={() => { setError(""); setPage("checkout"); }} />)}
 
       {page === "checkout" && (
         <div className="nrx-checkout-layout">
