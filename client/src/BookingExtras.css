@@ -1,0 +1,17 @@
+.nova-extras { color:#26332f; background:#fffdf9; border:1px solid #e7dfd1; padding:clamp(18px,3vw,30px); border-radius:20px; max-width:780px; font-family:inherit; }
+.nova-extras-heading h3 { font-size:clamp(1.3rem,2vw,1.7rem); margin:6px 0; }
+.nova-extras-heading p { color:#69736c; margin:0 0 20px; }
+.nova-extras-kicker {font-size:11px;letter-spacing:.17em;font-weight:700;color:#87734d;}
+.nova-extras-options {display:grid; gap:10px;}
+.nova-extra {display:flex;align-items:center;gap:14px;padding:16px;border:1px solid #e8e3da;border-radius:12px;background:white;cursor:pointer;}
+.nova-extra.is-selected {background:#f3f6f1;border-color:#668575;}
+.nova-extra input {accent-color:#426b59;width:19px;height:19px;flex-shrink:0;}
+.nova-extra-description {display:flex;flex:1;flex-direction:column;gap:4px;min-width:0;}
+.nova-extra-description small,.nova-extras-disclaimer {color:#737d75;line-height:1.45;}
+.nova-extra-price {font-weight:700;white-space:nowrap;}
+.nova-extras-summary {margin-top:24px;padding:20px;background:#f5f3ec;border-radius:12px;}
+.nova-extras-summary h4 {margin:0 0 16px;font-size:1.05rem;}
+.nova-extras-summary>div {display:flex;justify-content:space-between;gap:14px;margin:10px 0;}
+.nova-extras-total {padding-top:15px;border-top:1px solid #d9d6ca;font-size:1.12rem;}
+.nova-extras-disclaimer {display:block;margin-top:18px;}
+@media(max-width:480px){.nova-extra {flex-wrap:wrap;padding:13px;}.nova-extra-price{margin-left:33px;}.nova-extras-summary {padding:14px;}}

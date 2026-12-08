@@ -21,6 +21,7 @@ export default function HotelReception({ apiUrl, initialCheckIn = "", initialChe
   const [checkOut, setCheckOut] = useState(initialCheckOut);
   const [guests, setGuests] = useState(Number(initialGuests) || 2);
   const [available, setAvailable] = useState(null);
+  const [allRooms, setAllRooms] = useState(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(null);
@@ -32,6 +33,7 @@ export default function HotelReception({ apiUrl, initialCheckIn = "", initialChe
     pending.current?.abort();
     pending.current = null;
     setAvailable(null);
+    setAllRooms(null);
     setError("");
     setSearching(false);
   }
@@ -49,11 +51,41 @@ export default function HotelReception({ apiUrl, initialCheckIn = "", initialChe
     setSearching(true);
     try {
       const query = new URLSearchParams({ checkIn, checkOut, guests: String(guests) });
-      const response = await fetch(`${apiUrl}/api/availability?${query}`, { signal: controller.signal });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Müsaitlik sorgulanamadı.");
-      if (!Array.isArray(data)) throw new Error("Sunucudan beklenmeyen oda verisi geldi.");
-      if (!controller.signal.aborted) setAvailable(data);
+      // Gerçek müsaitlik kaynağı ve tüm oda tipleri ayrı sorgulanır.
+      // /api/availability yalnızca müsait tipleri döndürse bile dolu tipler gizlenmez.
+      const [availabilityResponse, roomsResponse] = await Promise.all([
+        fetch(`${apiUrl}/api/availability?${query}`, { signal: controller.signal }),
+        fetch(`${apiUrl}/api/rooms`, { signal: controller.signal })
+      ]);
+      const [data, catalog] = await Promise.all([
+        availabilityResponse.json(),
+        roomsResponse.json()
+      ]);
+      if (!availabilityResponse.ok) throw new Error(data.message || "Müsaitlik sorgulanamadı.");
+      if (!roomsResponse.ok) throw new Error("Oda tipleri alınamadı.");
+      if (!Array.isArray(data) || !Array.isArray(catalog)) {
+        throw new Error("Sunucudan beklenmeyen oda verisi geldi.");
+      }
+      const availableById = new Map(
+        data.filter((room) => Number(room.available_count) > 0).map((room) => [String(room.id), room])
+      );
+      const eligibleRooms = data.filter((room) => Number(room.available_count) > 0);
+      const roomList = catalog.map((room) => {
+        const availableRoom = availableById.get(String(room.id));
+        const enoughCapacity = Number(room.capacity) >= Number(guests);
+        return {
+          ...room,
+          ...(availableRoom || {}),
+          available_count: availableRoom ? Number(availableRoom.available_count) : 0,
+          availabilityLabel: !enoughCapacity
+            ? `${guests} misafir için kapasite yetersiz`
+            : availableRoom ? `${Number(availableRoom.available_count)} müsait oda` : "Bu tarihlerde müsait değil"
+        };
+      });
+      if (!controller.signal.aborted) {
+        setAvailable(eligibleRooms);
+        setAllRooms(roomList);
+      }
     } catch (e) {
       if (!controller.signal.aborted) setError(e.message || "Sunucuya ulaşılamadı.");
     } finally {
@@ -75,7 +107,7 @@ export default function HotelReception({ apiUrl, initialCheckIn = "", initialChe
     <div className="nsr">
       <span className="nsr-eyebrow">NOVA STAY · RESEPSİYON</span>
       <h3>Konaklamanızı birlikte planlayalım.</h3>
-      <p className="nsr-lead">Hoş geldiniz. Tarihlerinizi belirleyin; yalnızca gerçekten müsait odalarımızı gösterelim.</p>
+      <p className="nsr-lead">Hoş geldiniz. Tarihlerinizi belirleyin; müsait ve dolu oda tiplerini birlikte inceleyin.</p>
 
       <form className="nsr-form" onSubmit={searchAvailability}>
         <div className="nsr-fields">
@@ -114,28 +146,32 @@ export default function HotelReception({ apiUrl, initialCheckIn = "", initialChe
             <span className="nsr-eyebrow">MÜSAİTLİK SONUCU</span>
             <strong>{available.length ? `${available.length} uygun oda tipi` : "Uygun oda bulunamadı"}</strong>
           </div>
-          {available.length ? (
+          {allRooms?.length ? (
             <>
               <div className="nsr-room-list">
-                {available.map((room) => (
-                  <article className="nsr-room" key={room.id}>
+                {allRooms.map((room) => (
+                  <article className="nsr-room" key={room.id} style={Number(room.available_count) === 0 ? { opacity: 0.65 } : undefined}>
                     {room.image ? <img src={room.image} alt={`${room.name} oda görünümü`} loading="lazy" decoding="async" /> : <div className="nsr-room-placeholder" aria-hidden="true">✧</div>}
                     <div className="nsr-room-details">
                       <strong>{room.name}</strong>
-                      <span>{room.capacity} kişilik · {Number(room.available_count)} müsait oda</span>
+                      <span>{room.capacity} kişilik · {room.availabilityLabel}</span>
                       <span className="nsr-price">{Number(room.price).toLocaleString("tr-TR")} TL <small>/ gece</small></span>
                     </div>
                   </article>
                 ))}
               </div>
-              <button type="button" className="nsr-discover" onClick={revealRooms}>
-                Uygun Odaları Keşfet <span aria-hidden="true">↗</span>
-              </button>
+              {available.length > 0 ? (
+                <button type="button" className="nsr-discover" onClick={revealRooms}>
+                  Uygun Odaları Keşfet <span aria-hidden="true">↗</span>
+                </button>
+              ) : (
+                <p className="nsr-empty">Bu kriterlerle rezervasyon yapılabilecek oda yok. Başka tarih veya misafir sayısı deneyin.</p>
+              )}
             </>
           ) : <p className="nsr-empty">Bu tarihlerde uygun oda bulunamadı. Farklı tarihler deneyebilirsiniz.</p>}
         </section>
       )}
-      <p className="nsr-note">Fiyatlar ve müsaitlik bilgileri otelimizin mevcut sisteminden alınır. Oda kapılarını keşfetme deneyimi bir sonraki geliştirmede eklenecek.</p>
+      <p className="nsr-note">Müsaitlik bilgileri sunucudan alınır. Yalnızca müsait odalar rezervasyona açılır; fiyatlar gecelik ücrettir.</p>
     </div>
   );
 }

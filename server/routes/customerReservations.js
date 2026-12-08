@@ -9,16 +9,20 @@ const router = express.Router();
 router.use(requireAuth);
 
 const { validGuestCount, validateStay } = require("../lib/bookingValidation");
+const { quoteExtras } = require("../lib/bookingExtras");
 
 // GET /api/customer/reservations - sadece oturum acan musteriye ait kayitlar
 router.get("/reservations", async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT b.id, b.check_in, b.check_out, b.total_price, b.status, b.created_at,
-              r.room_number, rt.name AS room_type
+              r.room_number, rt.name AS room_type,
+               COALESCE(re.items, '[]'::jsonb) AS extras,
+               COALESCE(re.extras_total, 0) AS extras_total
        FROM reservations b
        JOIN rooms r ON r.id = b.room_id
        JOIN room_types rt ON rt.id = r.room_type_id
+       LEFT JOIN reservation_extras re ON re.reservation_id = b.id
        WHERE b.user_id = $1
        ORDER BY b.created_at DESC, b.id DESC`,
       [req.auth.userId]
@@ -32,6 +36,8 @@ router.get("/reservations", async (req, res) => {
         checkIn: row.check_in,
         checkOut: row.check_out,
         totalPrice: Number(row.total_price),
+        extrasTotal: Number(row.extras_total),
+        extras: row.extras,
         status: row.status,
         createdAt: row.created_at
       }))
@@ -45,7 +51,7 @@ router.get("/reservations", async (req, res) => {
 // POST /api/customer/reservations - JWT ile yeni rezervasyon, user_id baglantili
 // Mevcut POST /api/reservations misafir (uye olmadan) rezervasyonlari icin kalir.
 router.post("/reservations", async (req, res) => {
-  const { roomTypeId, checkIn, checkOut, phone, guests } = req.body || {};
+  const { roomTypeId, checkIn, checkOut, phone, guests, selectedExtras = [] } = req.body || {};
   const typeId = Number(roomTypeId);
   const guestCount = Number(guests);
   const phoneText = typeof phone === "string" ? phone.trim() : "";
@@ -58,6 +64,9 @@ router.post("/reservations", async (req, res) => {
   }
 
   const nights = validateStay(checkIn, checkOut).nights;
+  if (quoteExtras(selectedExtras, guestCount, nights, 0) === null) {
+    return res.status(400).json({success:false, message:"Geçersiz ek hizmet seçimi."});
+  }
 
   let client;
   try {
@@ -101,12 +110,17 @@ router.post("/reservations", async (req, res) => {
        VALUES ($1, $2, $3) RETURNING id`,
       [person.full_name, person.email, phoneText || null]
     );
-    const totalPrice = Number(room.price_per_night) * nights;
+    const priced = quoteExtras(selectedExtras, guestCount, nights, room.price_per_night);
+    const totalPrice = priced.total;
     const booking = await client.query(
       `INSERT INTO reservations (guest_id, room_id, check_in, check_out, total_price, status, user_id)
        VALUES ($1, $2, $3::date, $4::date, $5, 'pending', $6)
        RETURNING id, status`,
       [guest.rows[0].id, room.id, checkIn, checkOut, totalPrice, req.auth.userId]
+    );
+    await client.query(
+      `INSERT INTO reservation_extras (reservation_id, items, room_total, extras_total) VALUES ($1, $2::jsonb, $3, $4)`,
+      [booking.rows[0].id, JSON.stringify(priced.lines), priced.roomTotal, priced.extrasTotal]
     );
     await client.query("COMMIT");
 
@@ -123,6 +137,9 @@ router.post("/reservations", async (req, res) => {
       roomNumber: room.room_number,
       nights,
       totalPrice,
+      roomTotal: priced.roomTotal,
+      extrasTotal: priced.extrasTotal,
+      extras: priced.lines,
       status: "pending"
     });
   } catch (error) {

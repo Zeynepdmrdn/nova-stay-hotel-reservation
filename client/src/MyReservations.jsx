@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./MyReservations.css";
+import "./ReservationManagement49.css";
 
 const API_URL = "http://localhost:3001";
 
@@ -10,6 +11,9 @@ function trDate(iso) {
     day: "numeric", month: "long", year: "numeric", timeZone: "UTC"
   });
 }
+
+const dateKey = (value) => typeof value === "string" ? value.slice(0, 10) : "";
+const trMoney = (value) => Number(value || 0).toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
 const statuses = {
   pending: { text: "Onay bekliyor", className: "pending" },
@@ -27,6 +31,13 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
   const [cancellingId, setCancellingId] = useState(null);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [newCheckIn, setNewCheckIn] = useState("");
+  const [newCheckOut, setNewCheckOut] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [dateBusy, setDateBusy] = useState(false);
+  const [dateError, setDateError] = useState("");
+  const [dateNotice, setDateNotice] = useState("");
 
   // Tarih dogrudan PostgreSQL DATE alanindan gelir; yerel gun ile kiyasla.
   const today = (() => {
@@ -34,6 +45,87 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
     return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"),
       String(now.getDate()).padStart(2, "0")].join("-");
   })();
+
+  function closeDateEditor() {
+    setEditingId(null);
+    setPreview(null);
+    setDateError("");
+    setDateNotice("");
+  }
+
+  function openDateEditor(item) {
+    setEditingId(item.id);
+    setNewCheckIn(dateKey(item.checkIn));
+    setNewCheckOut(dateKey(item.checkOut));
+    setPreview(null);
+    setDateError("");
+    setDateNotice("");
+    setConfirmCancelId(null);
+  }
+
+  function validNewDates() {
+    if (!newCheckIn || !newCheckOut || newCheckIn < today || newCheckOut <= newCheckIn) {
+      setDateError("Geçerli bir giriş ve çıkış tarihi seçmelisin.");
+      return false;
+    }
+    return true;
+  }
+
+  async function previewDates(event) {
+    event.preventDefault();
+    if (!editingId || !validNewDates() || dateBusy) return;
+    setDateBusy(true);
+    setPreview(null);
+    setDateNotice("");
+    setDateError("");
+    try {
+      const params = new URLSearchParams({ checkIn: newCheckIn, checkOut: newCheckOut });
+      const response = await fetch(`${API_URL}/api/customer/reservations/${editingId}/reschedule-preview?${params}`, {
+        headers: { Authorization: `Bearer ${session.token}` }
+      });
+      if (response.status === 401) { onSessionExpired(); return; }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Müsaitlik ve fiyat kontrol edilemedi.");
+      setPreview({ ...result, checkIn: newCheckIn, checkOut: newCheckOut });
+    } catch (err) {
+      setDateError(err.message || "Sunucuyla bağlantı kurulamadı.");
+    } finally {
+      setDateBusy(false);
+    }
+  }
+
+  async function confirmNewDates() {
+    if (!editingId || !preview?.available || dateBusy || !validNewDates()) return;
+    if (preview.checkIn !== newCheckIn || preview.checkOut !== newCheckOut) {
+      setPreview(null);
+      setDateError("Tarihler değişti. Lütfen fiyatı yeniden kontrol et.");
+      return;
+    }
+    setDateBusy(true);
+    setDateError("");
+    try {
+      const response = await fetch(`${API_URL}/api/customer/reservations/${editingId}/reschedule`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${session.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ checkIn: newCheckIn, checkOut: newCheckOut })
+      });
+      if (response.status === 401) { onSessionExpired(); return; }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Rezervasyon güncellenemedi.");
+      setReservations((items) => items.map((item) => item.id === editingId
+        ? { ...item, checkIn: newCheckIn, checkOut: newCheckOut, totalPrice: result.totalPrice, roomNumber: result.roomNumber }
+        : item));
+      setDateNotice(`#${editingId} numaralı rezervasyon güncellendi. Yeni toplam: ${trMoney(result.totalPrice)}.`);
+      setPreview(null);
+      setEditingId(null);
+      setReload((value) => value + 1);
+    } catch (err) {
+      setPreview(null);
+      setDateError(err.message || "Güncelleme başarısız.");
+    } finally {
+      setDateBusy(false);
+    }
+  }
 
   async function cancelReservation(id) {
     if (cancellingId !== null) return;
@@ -55,6 +147,7 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
         item.id === id ? { ...item, status: "cancelled" } : item
       ));
       setConfirmCancelId(null);
+      closeDateEditor();
       setNotice(`#${id} numaralı rezervasyon iptal edildi.`);
     } catch (err) {
       setActionError(err.message || "Sunucuyla bağlantı kurulamadı.");
@@ -114,6 +207,7 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
         {error && <p className="ns-my-error" role="alert">{error}</p>}
         {actionError && <p className="ns-my-error" role="alert">{actionError}</p>}
         {notice && <p className="ns-my-notice" role="status">{notice}</p>}
+        {dateNotice && <p className="ns-my-notice" role="status">{dateNotice}</p>}
         {!loading && !error && reservations.length === 0 && (
           <section className="ns-my-empty">
             <div className="ns-my-empty-icon">✦</div>
@@ -132,6 +226,7 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
                 ? item.checkIn.slice(0, 10) : "";
               const canCancel = ["pending", "confirmed"].includes(item.status)
                 && checkInDate > today;
+              const canReschedule = canCancel;
               return (
                 <article className="ns-my-card" key={item.id}>
                   <div className="ns-my-card-main">
@@ -147,7 +242,7 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
                   </div>
                   <div className="ns-my-card-bottom">
                     <span>Oda {item.roomNumber}</span>
-                    <button type="button" aria-expanded={isOpen} onClick={() => setSelectedId(isOpen ? null : item.id)}>
+                    <button type="button" aria-expanded={isOpen} onClick={() => { setSelectedId(isOpen ? null : item.id); closeDateEditor(); setConfirmCancelId(null); }}>
                       {isOpen ? "Detayı gizle ↑" : "Detayı göster ↓"}
                     </button>
                   </div>
@@ -159,6 +254,44 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
                       <p><span>Oda numarası</span><strong>{item.roomNumber}</strong></p>
                       <p><span>Rezervasyon durumu</span><strong>{status.text}</strong></p>
                       <p><span>Toplam tutar</span><strong>{Number(item.totalPrice).toLocaleString("tr-TR")} TL</strong></p>
+                      <section className="ns-manage-section" aria-label="Rezervasyon yönetimi">
+                        <h3>Rezervasyonu Yönet</h3>
+                        <p className="ns-manage-help">Konaklamanla ilgili değişiklikleri buradan yapabilirsin.</p>
+                        {canReschedule && <button type="button" className="ns-manage-date-button"
+                          aria-expanded={editingId === item.id}
+                          onClick={() => editingId === item.id ? closeDateEditor() : openDateEditor(item)}>
+                          {editingId === item.id ? "Tarih düzenlemeyi kapat" : "Tarihleri Değiştir"}
+                        </button>}
+                        {!canReschedule && <p className="ns-manage-muted">Bu rezervasyonun tarihleri artık değiştirilemez.</p>}
+                        {editingId === item.id && (
+                          <div className="ns-manage-date-panel">
+                            <form onSubmit={previewDates} className="ns-manage-date-form">
+                              <label>Yeni giriş tarihi
+                                <input type="date" required min={today} value={newCheckIn}
+                                  onChange={(event) => { setNewCheckIn(event.target.value); setPreview(null); setDateError(""); }} />
+                              </label>
+                              <label>Yeni çıkış tarihi
+                                <input type="date" required min={newCheckIn || today} value={newCheckOut}
+                                  onChange={(event) => { setNewCheckOut(event.target.value); setPreview(null); setDateError(""); }} />
+                              </label>
+                              <button type="submit" disabled={dateBusy}>{dateBusy ? "Kontrol ediliyor…" : "Müsaitlik ve Yeni Fiyatı Kontrol Et"}</button>
+                            </form>
+                            {preview && <div className="ns-manage-quote" role="status">
+                              <strong>{preview.available ? `${preview.availableCount} müsait oda bulundu` : "Yeni tarihlerde müsait oda yok"}</strong>
+                              <p>{preview.nights} gece · Oda: {trMoney(preview.roomTotal)} · Ek hizmetler: {trMoney(preview.extrasTotal)}</p>
+                              <p>Yeni toplam: <strong>{trMoney(preview.totalPrice)}</strong></p>
+                              <p>Son onay sırasında müsaitlik tekrar kontrol edilir.</p>
+                              {preview.available && <button type="button" disabled={dateBusy} onClick={confirmNewDates}>
+                                {dateBusy ? "Kaydediliyor…" : "Yeni Tarihleri Onayla"}
+                              </button>}
+                            </div>}
+                            {dateError && <p className="ns-my-error" role="alert">{dateError}</p>}
+                          </div>
+                        )}
+                      </section>
+                      <section className="ns-manage-danger" aria-label="Kritik işlemler">
+                        <h3>Danger Zone · Kritik İşlemler</h3>
+                        <p>Rezervasyon iptali geri alınamaz. İptal etmeden önce bilgilerini kontrol et.</p>
                       {canCancel && (
                         <div className="ns-my-cancel-actions">
                           {confirmCancelId !== item.id ? (
@@ -184,6 +317,7 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
                           )}
                         </div>
                       )}
+                      </section>
                       {item.status === "cancelled" && (
                         <p className="ns-my-cancel-hint">Bu rezervasyon iptal edilmiştir.</p>
                       )}

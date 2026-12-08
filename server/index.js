@@ -18,6 +18,7 @@ const httpServer = createServer(app);
 setupRealtime(httpServer);
 const PORT = 3001;
 const { validGuestCount, validateStay } = require("./lib/bookingValidation");
+const { quoteExtras } = require("./lib/bookingExtras");
 
 app.use(cors({
   origin: process.env.CLIENT_ORIGIN || "http://localhost:5173"
@@ -37,6 +38,7 @@ app.use("/api/auth/login", rateLimit({
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin", require("./routes/admin"));
 app.use("/api/customer", require("./routes/customerReservations"));
+app.use("/api/customer", require("./routes/reschedule48"));
 // 1. Backend kontrolü
 app.get("/api/health", (req, res) => {
   res.json({
@@ -127,7 +129,8 @@ app.post("/api/reservations", async (req, res) => {
     roomTypeId,
     checkIn,
     checkOut,
-    guests
+    guests,
+    selectedExtras = []
   } = req.body || {};
 
   // Misafir ve oda bilgilerini doğrula
@@ -158,6 +161,9 @@ app.post("/api/reservations", async (req, res) => {
     });
   }
   const nights = stay.nights;
+  if (quoteExtras(selectedExtras, Number(guests), nights, 0) === null) {
+    return res.status(400).json({success:false, message:"Geçersiz ek hizmet seçimi."});
+  }
 
   let client;
 
@@ -224,8 +230,8 @@ app.post("/api/reservations", async (req, res) => {
     );
 
     // Toplam fiyatı hesapla
-    const totalPrice =
-      Number(room.price_per_night) * nights;
+    const priced = quoteExtras(selectedExtras, Number(guests), nights, room.price_per_night);
+    const totalPrice = priced.total;
 
     // Rezervasyonu oluştur
     const booking = await client.query(
@@ -251,6 +257,10 @@ app.post("/api/reservations", async (req, res) => {
       ]
     );
 
+    await client.query(
+      `INSERT INTO reservation_extras (reservation_id, items, room_total, extras_total) VALUES ($1, $2::jsonb, $3, $4)`,
+      [booking.rows[0].id, JSON.stringify(priced.lines), priced.roomTotal, priced.extrasTotal]
+    );
     // İşlemi tamamla
     await client.query("COMMIT");
     // A bildirim arizasi DB'de basarili rezervasyonu basarisiz gostermemeli.
@@ -269,6 +279,9 @@ app.post("/api/reservations", async (req, res) => {
       roomNumber: room.room_number,
       nights,
       totalPrice,
+      roomTotal: priced.roomTotal,
+      extrasTotal: priced.extrasTotal,
+      extras: priced.lines,
       status: booking.rows[0].status
     });
 
@@ -339,8 +352,10 @@ app.get("/api/availability", async (req, res) => {
       [checkIn, checkOut, guestCount]
     );
 
+    // Eski ekranlar bozulmasin: sadece includeUnavailable=1 isteyen yeni ekranda dolu tipleri goster.
+    const includeUnavailable = req.query.includeUnavailable === "1";
     const availableRooms = result.rows
-      .filter((room) => room.available_count > 0)
+      .filter((room) => includeUnavailable || room.available_count > 0)
       .map((room) => ({
         ...room,
         price: Number(room.price),

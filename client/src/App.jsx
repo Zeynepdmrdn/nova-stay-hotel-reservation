@@ -6,6 +6,8 @@ import AdminDashboard from "./AdminDashboard";
 import CustomerAuth from "./CustomerAuth";
 import MyReservations from "./MyReservations";
 import "./CustomerAuth.css";
+import BookingExtras from "./BookingExtras.jsx";
+import { quoteReservation } from "./bookingExtras";
 
 const API_URL = "http://localhost:3001";
 
@@ -66,6 +68,7 @@ function App() {
   const [bookingStatus, setBookingStatus] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("hotel");
+  const [selectedExtras, setSelectedExtras] = useState([]);
 
   const todayDate = new Date();
   const today = [
@@ -126,9 +129,11 @@ function App() {
   const filteredRooms = (availableRooms ?? rooms).filter(
     (room) => room.capacity >= Number(guests)
   );
+  const availableTypeCount = availableRooms?.filter((room) => Number(room.available_count) > 0).length ?? 0;
   const nights = countNights(checkIn, checkOut);
   const nightlyPrice = Number(selectedRoom?.price ?? 0);
-  const totalPrice = nightlyPrice * nights;
+  const quote = quoteReservation({ checkIn, checkOut, guests, nightlyPrice, selectedExtras });
+  const totalPrice = quote.valid ? quote.total : nightlyPrice * nights;
 
   // Arama kriteri değişirse önceki müsaitlik sonuçlarını geçersiz kıl
   function resetAvailability() {
@@ -139,6 +144,7 @@ function App() {
     setBookingStatus(null);
     setCheckoutOpen(false);
     setPaymentMethod("hotel");
+    setSelectedExtras([]);
     setMessage("");
   }
 
@@ -168,7 +174,8 @@ function App() {
       const params = new URLSearchParams({
         checkIn,
         checkOut,
-        guests: String(guests)
+        guests: String(guests),
+        includeUnavailable: "1"
       });
 
       const response = await fetch(`${API_URL}/api/availability?${params}`);
@@ -185,9 +192,9 @@ function App() {
 
       setAvailableRooms(data);
       setMessage(
-        data.length === 0
-          ? "Seçtiğiniz tarihlerde uygun oda bulunamadı."
-          : `${data.length} müsait oda tipi bulundu!`
+        data.filter((room) => Number(room.available_count) > 0).length === 0
+          ? "Seçtiğiniz tarihlerde boş oda yok. Dolu odaları inceleyebilir veya tarihleri değiştirebilirsiniz."
+          : `${data.filter((room) => Number(room.available_count) > 0).length} müsait oda tipi bulundu!`
       );
 
       document.getElementById("rooms")?.scrollIntoView({
@@ -207,11 +214,12 @@ function App() {
 
   // Oda seçimi
   function selectRoom(room) {
-    if (availableRooms === null || searching) return;
+    if (availableRooms === null || searching || Number(room.available_count) < 1) return;
     setSelectedRoom(room);
     setBookingStatus(null);
     setCheckoutOpen(false);
     setPaymentMethod("hotel");
+    setSelectedExtras([]);
     setMessage("");
   }
 
@@ -291,7 +299,7 @@ function App() {
             guests: Number(guests),
             checkIn,
             checkOut,
-            guests: Number(guests)
+            selectedExtras
           })
         }
       );
@@ -569,7 +577,7 @@ function App() {
                       disabled={availableRooms === null || searching}
                       onClick={() => selectRoom(room)}
                     >
-                      {availableRooms === null ? "Önce Oda Ara" : "Rezervasyon Yap"}
+                      {availableRooms === null ? "Önce Oda Ara" : Number(room.available_count) < 1 ? "Müsait Değil" : "Rezervasyon Yap"}
                     </button>
                   </div>
                 </div>
@@ -675,8 +683,9 @@ function App() {
                   <div className="checkout-detail">
                     <span>Konaklama</span><strong>{nights} gece</strong>
                   </div>
+                  <BookingExtras key={selectedRoom.id} checkIn={checkIn} checkOut={checkOut} guests={guests} nightlyPrice={nightlyPrice} initialSelected={selectedExtras} onChange={setSelectedExtras} />
                   <div className="checkout-total">
-                    <span>Toplam tutar</span>
+                    <span>Tahmini toplam tutar</span>
                     <strong>{money(totalPrice)}</strong>
                   </div>
                   <p className="checkout-hint">

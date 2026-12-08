@@ -54,6 +54,7 @@ router.get("/reservations", async (req, res) => {
     JOIN guests g ON g.id = b.guest_id
     JOIN rooms r ON r.id = b.room_id
     JOIN room_types rt ON rt.id = r.room_type_id
+    LEFT JOIN reservation_extras re ON re.reservation_id = b.id
     WHERE ($1::text IS NULL OR b.status = $1)
       AND (
         $2::text IS NULL
@@ -76,7 +77,9 @@ router.get("/reservations", async (req, res) => {
            b.check_in,
            b.check_out,
            b.total_price,
-           b.status,
+           COALESCE(re.items, '[]'::jsonb) AS extras,
+            COALESCE(re.extras_total, 0) AS extras_total,
+            b.status,
            b.created_at
          ${filters}
          ORDER BY b.created_at DESC, b.id DESC
@@ -107,6 +110,8 @@ router.get("/reservations", async (req, res) => {
         checkIn: row.check_in,
         checkOut: row.check_out,
         totalPrice: Number(row.total_price),
+        extrasTotal: Number(row.extras_total),
+        extras: row.extras,
         status: row.status,
         createdAt: row.created_at
       }))
@@ -156,11 +161,13 @@ router.get("/reservations/:id", async (req, res) => {
     const result = await pool.query(
       `SELECT b.id, g.full_name AS guest_name, g.email AS guest_email,
               g.phone AS guest_phone, r.room_number, rt.name AS room_type,
-              b.check_in, b.check_out, b.total_price, b.status, b.created_at
+              b.check_in, b.check_out, b.total_price, b.status, b.created_at,
+               COALESCE(re.items, '[]'::jsonb) AS extras, COALESCE(re.extras_total, 0) AS extras_total
        FROM reservations b
        JOIN guests g ON g.id = b.guest_id
        JOIN rooms r ON r.id = b.room_id
        JOIN room_types rt ON rt.id = r.room_type_id
+       LEFT JOIN reservation_extras re ON re.reservation_id = b.id
        WHERE b.id = $1`,
       [id]
     );
@@ -175,6 +182,7 @@ router.get("/reservations/:id", async (req, res) => {
         guestPhone: row.guest_phone, roomNumber: row.room_number,
         roomType: row.room_type, checkIn: row.check_in,
         checkOut: row.check_out, totalPrice: Number(row.total_price),
+        extrasTotal: Number(row.extras_total), extras: row.extras,
         status: row.status, createdAt: row.created_at
       }
     });

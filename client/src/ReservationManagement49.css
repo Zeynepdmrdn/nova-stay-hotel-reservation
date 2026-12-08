@@ -1,0 +1,15 @@
+/* NOVA STAY 49 - scoped additions. Existing MyReservations.css remains intact. */
+.ns-manage-section{margin:22px 0;padding:20px;border:1px solid #d6dde3;border-radius:12px;background:#f9fafb;color:#263747}
+.ns-manage-section h3,.ns-manage-danger h3{font-size:17px;margin:0 0 8px}
+.ns-manage-help,.ns-manage-muted{color:#687282;font-size:14px;margin:0 0 16px}
+.ns-manage-date-button,.ns-manage-date-form button,.ns-manage-quote button{background:#243e56;border:0;border-radius:8px;color:#fff;padding:11px 16px;font:inherit;font-weight:600;cursor:pointer}
+.ns-manage-date-panel{margin-top:18px;padding:16px;background:#fff;border-radius:10px;border:1px solid #d6dde3}
+.ns-manage-date-form{display:grid;gap:13px}
+.ns-manage-date-form label{display:grid;gap:6px;font-weight:600;font-size:14px}
+.ns-manage-date-form input{font:inherit;padding:11px;border:1px solid #bdc8d1;border-radius:8px;max-width:100%;box-sizing:border-box}
+.ns-manage-date-form button:disabled,.ns-manage-quote button:disabled{opacity:.55;cursor:wait}
+.ns-manage-quote{border:1px solid #b9d2c4;background:#f4faf6;border-radius:10px;padding:15px;margin-top:16px}
+.ns-manage-quote p{font-size:14px;margin:8px 0}
+.ns-manage-danger{border:1px solid #e7c9c8;border-radius:12px;padding:18px;margin:20px 0;background:#fffafa;color:#8a3231}
+.ns-manage-danger>p{font-size:14px;margin:0 0 14px}
+.ns-manage-danger .ns-my-cancel-actions{margin-top:12px}

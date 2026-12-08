@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import "./HotelRoomExplorer.css";
 import RoomWalk3D from "./RoomWalk3D";
 import RoomWalkOther3D from "./RoomWalkOther3D";
+import BookingExtras from "./BookingExtras.jsx";
+import { quoteReservation } from "./bookingExtras";
 
 function sharpPhoto(url) {
   if (!url || typeof url !== "string") return "";
@@ -34,15 +36,18 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState(null);
+  const [selectedExtras, setSelectedExtras] = useState([]);
   const controller = useRef(null);
   const activeRoom = rooms[activeIndex];
   const nights = daysBetween(checkIn, checkOut);
+  const quote = quoteReservation({checkIn, checkOut, guests, nightlyPrice: Number(activeRoom?.price || 0), selectedExtras});
 
   useEffect(() => () => controller.current?.abort(), []);
 
   function inspectRoom(index) {
     if (page !== "explore") return;
     setActiveIndex(index);
+    setSelectedExtras([]);
   }
 
   async function reserveRoom(event) {
@@ -69,7 +74,8 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
           roomTypeId: activeRoom.id,
           checkIn,
           checkOut,
-          guests: Number(guests)
+          guests: Number(guests),
+          selectedExtras
         })
       });
       const data = await response.json();
@@ -184,12 +190,13 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
             <h2>Konaklamanızı tamamlayın.</h2>
             <p>Seçtiğiniz odayı aynı NOVA STAY rezervasyon sistemi üzerinden ayırtıyoruz.</p>
             {activeRoom.image && <img src={sharpPhoto(activeRoom.image)} alt={`${activeRoom.name} oda görünümü`} />}
-            <div className="nrx-recap"><strong>{activeRoom.name}</strong><span>{checkIn} — {checkOut}</span><span>{guests} misafir · {nights} gece</span><b>Toplam {money(Number(activeRoom.price) * nights)} TL</b></div>
+            <div className="nrx-recap"><strong>{activeRoom.name}</strong><span>{checkIn} — {checkOut}</span><span>{guests} misafir · {nights} gece</span><b>Tahmini toplam {money(quote.total)} TL</b></div>
             <button type="button" className="nrx-backlink" onClick={() => { setPage("explore"); setError(""); }}>← Odalara geri dön</button>
           </div>
           <div className="nrx-checkout-form-wrap">
             <h3>Misafir Bilgileri</h3>
             <p>Rezervasyon talebinizi almak için iletişim bilgilerinize ihtiyacımız var.</p>
+            <BookingExtras key={activeRoom.id} checkIn={checkIn} checkOut={checkOut} guests={guests} nightlyPrice={Number(activeRoom.price)} initialSelected={selectedExtras} onChange={setSelectedExtras} />
             <form onSubmit={reserveRoom} className="nrx-checkout-form">
               <label>Ad Soyad<input autoComplete="name" type="text" minLength={2} maxLength={100} required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Adınız ve soyadınız" /></label>
               <label>E-posta Adresi<input autoComplete="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ornek@email.com" /></label>

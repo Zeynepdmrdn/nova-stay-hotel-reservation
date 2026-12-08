@@ -1,0 +1,14 @@
+.ns-date-page{min-height:100vh;background:#f5f3ef;padding:40px 18px;font-family:inherit;color:#253044}
+.ns-date-panel{background:white;border-radius:16px;max-width:760px;margin:auto;padding:32px;box-shadow:0 8px 32px #0000000c}
+.ns-date-back{background:transparent;border:0;color:#29435e;cursor:pointer;padding:8px 0}
+.ns-date-kicker{font-size:12px;letter-spacing:2px;color:#81704c;margin-top:28px}
+.ns-date-panel h1{font-size:clamp(25px,4vw,37px);margin:10px 0}
+.ns-date-panel p{line-height:1.55}
+.ns-date-form{display:grid;gap:16px;margin:24px 0}
+.ns-date-form label{display:grid;gap:7px;font-weight:600}
+.ns-date-form input,.ns-date-form select{padding:12px;border:1px solid #bcc3c7;border-radius:8px;background:white;color:#233243;width:100%;box-sizing:border-box;font:inherit}
+.ns-date-form button,.ns-date-result button{border:0;border-radius:8px;background:#223e57;color:white;padding:14px 18px;font:inherit;font-weight:600;cursor:pointer}
+.ns-date-form button:disabled,.ns-date-result button:disabled{opacity:.5;cursor:not-allowed}
+.ns-date-result{border:1px solid #b8c9bd;background:#f8faf7;padding:20px;border-radius:10px;margin-top:14px}
+.ns-date-error{color:#a02e2e}.ns-date-success{color:#206441;font-weight:700}
+.ns-date-footnote{font-size:13px;color:#687282;margin-top:26px}
