@@ -14,7 +14,6 @@ import "./RoomWalk3D.css";
 const EYE_LEVEL = 1.65;
 // CC0 assets downloaded locally during installation (offline-ready after download).
 const MODEL_ASSETS = [
-  { id: "luxury_king_bed", url: "/room3d/models/luxury_king_bed.glb", x: 2.75, z: -.70, width: 2.60, yaw: -Math.PI / 2, hide: "bed" },
   { id: 'modern_arm_chair_01', x: -2.66, z: -2.02, width: 1.16, yaw: Math.PI / 2, hide: 'seat' },
   { id: 'modern_coffee_table_02', x: -1.02, z: -2.22, width: .95, yaw: Math.PI / 2, hide: 'table' },
   { id: 'potted_plant_01', x: -3.18, z: -3.56, width: .88, yaw: .20, hide: 'plant' },
@@ -251,6 +250,25 @@ function createRoom() {
   const art=box(.055,1.18,1.06,linen,4.24,1.83,2.56);
   box(.058,1.25,1.13,brass,4.28,1.83,2.56);
   for(let i=0;i<5;i++)box(.065,.055,.55,i%2?velvet:stone,4.18,1.57+i*.14,2.56+(i-2)*.035);
+  // 46: coordinated entrance gallery. Thin relief artwork mounted on the rear wall;
+  // no change to walkable footprint or the visitor's collision boundaries.
+  const galleryFrame=colorMat(0x574439,.55,.12);
+  const canvasMat=colorMat(0xede5d8,.98);
+  const inkA=colorMat(0xa39a87,.94), inkB=colorMat(0x737e70,.94);
+  for(const x of [-2.60,2.60]){
+    box(1.18,1.16,.055,galleryFrame,x,1.87,4.66);
+    box(1.07,1.04,.057,canvasMat,x,1.87,4.62);
+    const arch=add(new T.TorusGeometry(.28,.040,10,48,Math.PI),inkA,x,1.78,4.58);
+    arch.rotation.z=Math.PI / 2;
+    sphere(.17,inkB,x+.23,1.76,4.57,.62,1.42,.10);
+  }
+  // Real three-dimensional shade, mounting arm and gentle local light.
+  for(const x of [-1.34,1.34]){
+    box(.36,.10,.12,lightBrass,x,2.19,4.60);
+    cylinder(.13,.18,.29,linen,x,1.98,4.48);
+    const s=new T.PointLight(0xffdfb7,.53,2.6,2);
+    s.position.set(x,1.94,4.40);group.add(s);
+  }
   // Indirect ceiling lights & sun; soft shadow maps and warm bounced fill.
   for(const [x,z] of [[-2.96,2.8],[2.75,2.7],[-2.96,-2.92],[2.75,-2.9]]){
     cylinder(.115,.115,.02,lightBrass,x,3.35,z);
@@ -313,7 +331,7 @@ function ScreenArrow({ direction, children, label, onPress, onRelease, extraClas
 
 // Load locally cached third-party CC0 glTF furniture (the installer downloads it).
 // Each model is genuine textured geometry, not a photo rectangle.
-function loadPremiumModels(group, fallback, onUpdate, cancelled, onBedReady) {
+function loadPremiumModels(group, fallback, onUpdate, cancelled) {
   const loader = new GLTFLoader();
   let successful = 0;
   for (const asset of MODEL_ASSETS) {
@@ -338,15 +356,7 @@ function loadPremiumModels(group, fallback, onUpdate, cancelled, onBedReady) {
       const wrapper = new THREE.Group();
       wrapper.position.set(asset.x,0,asset.z);wrapper.rotation.y = asset.yaw;
       wrapper.add(model); group.add(wrapper);
-      if (asset.hide === 'bed') {
-        // 41 imported bed sometimes shows a very large solid block in front
-        // of the mattress. 42 starts with the clean, predictable 3D bed and
-        // lets the visitor compare the premium GLB without losing walkability.
-        wrapper.visible = false;
-        onBedReady?.(wrapper, fallback.bed || []);
-      } else {
-        for (const mesh of fallback[asset.hide] || []) mesh.visible=false;
-      }
+      for (const mesh of fallback[asset.hide] || []) mesh.visible=false;
       successful += 1; onUpdate(successful);
     }, undefined, (err) => {
       // 404 when assets weren't downloaded: preserve original simple prop,
@@ -364,8 +374,6 @@ export default function RoomWalk3D({ room, onBack, onChoose }) {
   const [metres,setMetres]=useState(0);
   const [locationName,setLocationName]=useState('Giriş');
   const [realModelCount,setRealModelCount]=useState(0);
-  const [premiumBedAvailable,setPremiumBedAvailable]=useState(false);
-  const [bedVariant,setBedVariant]=useState('clean');
 
   useEffect(()=>{
     const root=mount.current;
@@ -380,14 +388,7 @@ export default function RoomWalk3D({ room, onBack, onChoose }) {
       group=created.group;
       scene.add(group);
       let modelLoadStopped=false;
-      const bedVisibility={ premium:null, clean:created.fallback.bed || [], selected:'clean' };
-      loadPremiumModels(group, created.fallback, setRealModelCount, () => modelLoadStopped, (premium, clean) => {
-        bedVisibility.premium=premium;
-        bedVisibility.clean=clean;
-        premium.visible = bedVisibility.selected === 'premium';
-        for (const mesh of clean) mesh.visible=bedVisibility.selected !== 'premium';
-        setPremiumBedAvailable(true);
-      });
+       loadPremiumModels(group, created.fallback, setRealModelCount, () => modelLoadStopped);
       remove.push(() => { modelLoadStopped=true; });
       renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
       renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -564,13 +565,7 @@ export default function RoomWalk3D({ room, onBack, onChoose }) {
         renderer.render(scene,camera);
       }
       look();draw(performance.now());
-      engine.current={press,toggleBed:()=>{
-        if(!bedVisibility.premium)return;
-        bedVisibility.selected=bedVisibility.selected==='clean'?'premium':'clean';
-        bedVisibility.premium.visible=bedVisibility.selected==='premium';
-        for(const mesh of bedVisibility.clean)mesh.visible=bedVisibility.selected!=='premium';
-        setBedVariant(bedVisibility.selected);
-      },reset:()=>{
+      engine.current={press,reset:()=>{
         camera.position.set(START.x,EYE_LEVEL,START.z);
         yaw=-.12;pitch=-.08;clickedDestination=null;walkF=0;walkS=0;
         held.clear();keys.clear();look();
@@ -625,18 +620,15 @@ export default function RoomWalk3D({ room, onBack, onChoose }) {
           <ScreenArrow direction="back" extraClass="nrw-pad-down" label="Geri yürü" onPress={press} onRelease={release}>↓</ScreenArrow>
           <ScreenArrow direction="right" extraClass="nrw-pad-right" label="Sağa yürü" onPress={press} onRelease={release}>→</ScreenArrow>
         </div>}
-        {!error&&<div className="nrw-viewpoint-label"><span className="nrw-dot"/><span>{locationName}</span><small>{metres.toFixed(1)} m yürüdünüz · {realModelCount}/4 varlık yüklü</small></div>}
+        {!error&&<div className="nrw-viewpoint-label"><span className="nrw-dot"/><span>{locationName}</span><small>{metres.toFixed(1)} m yürüdünüz · {realModelCount}/3 varlık yüklü</small></div>}
       </div>
       <div className="nrw-free-controls">
         <span><strong>Serbest yürüyüş:</strong> W/A/S/D veya oklar · Fareyle bak · Tekerlekle fiziksel ileri/geri git · Zemine tıklayarak ilerle</span>
         <button type="button" onClick={()=>engine.current?.reset()} disabled={!!error}>↺ Girişe dön</button>
       </div>
       <div className="nrw-footer">
-        <p><strong>Deluxe Oda · 42. 3B gezi kalite denemesi</strong><span>Oda gerçekten 3B ve gezilebilir. Koltuk yönü, zemin ve çarpışmalar iyileştirildi. Pencere dışındaki manzara hâlâ bir fotoğraf; tam foto-gerçekçilik henüz sağlanmadı.</span></p>
+        <p><strong>Deluxe Oda · İç mimari görsel yenileme</strong><span>Oda gerçekten 3B ve gezilebilir. Koltuk yönü, zemin ve çarpışmalar iyileştirildi. Pencere dışındaki manzara hâlâ bir fotoğraf; tam foto-gerçekçilik henüz sağlanmadı.</span></p>
         <div className="nrw-footer-actions">
-          {premiumBedAvailable && <button type="button" className="nrw-compare" onClick={()=>engine.current?.toggleBed()} aria-label="İki üç boyutlu yatak görünümünü karşılaştır">
-            {bedVariant==='clean'?'İndirilen yatağı göster':'Temiz 3B yatağa dön'}
-          </button>}
           <button type="button" className="nrw-choose" onClick={onChoose}>Bu Odayı Seç →</button>
         </div>
       </div>

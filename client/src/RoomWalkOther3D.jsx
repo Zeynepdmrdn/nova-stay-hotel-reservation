@@ -165,8 +165,8 @@ function makeRoom(spec, kind) {
       a.setY(i,.79+r);
     }
     cover.computeVertexNormals();
-    const duvet=m(cover,linen,0,0,.24,root);duvet.material.side=THREE.DoubleSide;
-    rounded(w+.02,.12,.48,.045,velvet,0,.78,d/2-.3,root);
+    const duvet=m(cover,white,0,0,.24,root);duvet.material.side=THREE.DoubleSide;
+    rounded(w+.02,.12,.48,.045,kind === "suite" ? linen : wool,0,.78,d/2-.3,root);
     for(const xx of [-w*.24,w*.24]){
       cushion(xx,.96,-d*.29,w*.40,.23,.43,white,root);
       cushion(xx,1.03,-d*.47,w*.35,.22,.25,velvet,root);
@@ -215,6 +215,27 @@ function makeRoom(spec, kind) {
     return group.children.slice(before);
   }
 
+  // 46: real wall-mounted relief panels (not flat room photographs).
+  // All objects are thin and live on walls or above occupants.
+  const frameMaterial=simple(0x665044,.48,.18);
+  const artwork=simple(0xf4ecdf,.96);
+  const warmArt=simple(0xcab19a,.91);
+  const sageArt=simple(0x899586,.94);
+  function galleryPanel(x, z, width, height, y=1.78){
+    // Rear wall planes face the guest's entry viewpoint.
+    box(width+.09,height+.09,.045,frameMaterial,x,y,z);
+    box(width,height,.05,artwork,x,y,z-.036);
+    const shape=m(new THREE.TorusGeometry(width*.19,.028,10,48,Math.PI*1.28),warmArt,x-.12,y-.08,z-.072);
+    shape.rotation.z=-.35;
+    cushion(x+width*.20,y+.09,z-.078,width*.20,height*.28,.015,sageArt);
+  }
+  function pendant(x,z,drop=0){
+    cylinder(.11,.11,.025,bronze,x,H-.04,z);
+    cylinder(.013,.013,.42+drop,bronze,x,H-.27-drop*.5,z);
+    cylinder(.30,.19,.24,linen,x,H-.61-drop,z);
+    const bulb=new THREE.PointLight(0xffdfbb,.65,3.3,2);
+    bulb.position.set(x,H-.73-drop,z);group.add(bulb);
+  }
   const assets = [];
   if(kind === "standard"){
     // Compact queen bedroom, bright oak and a small reading corner.
@@ -227,6 +248,10 @@ function makeRoom(spec, kind) {
     fallback.plant=indoorPlant(-2.98,-3.16);
     assets.push({ id:"modern_arm_chair_01",x:-2.38,z:-1.82,width:1.0,yaw:Math.PI,hide:"chair" });
     assets.push({ id:"potted_plant_01",x:-2.98,z:-3.16,width:.72,yaw:.32,hide:"plant" });
+    // A subtle reading pendant and an entry-facing pair of linen artworks.
+    pendant(-2.38,-1.82,.05);
+    galleryPanel(-1.10,D/2-.14,.72,.94,1.82);
+    galleryPanel(.15,D/2-.14,.72,.94,1.82);
     // Understated linen artwork and pale wooden night accent.
     rounded(.06,1.08,1.35,.02,linen,side-.15,1.95,2.36);
     box(.066,.92,.03,brass,side-.20,1.95,2.36);
@@ -318,6 +343,16 @@ function makeRoom(spec, kind) {
     consoleUnit(4.12,1.40,1.68);
     markCollision(4.12,1.40,.72,1.80);
 
+    // Suite-only hospitality gallery and sculpted lounge pendant.
+    // Unlike the Standard room, this marks the living zone before the bedroom.
+    pendant(-.52,2.48,.10);
+    galleryPanel(-2.35,D/2-.14,.95,1.10,1.86);
+    galleryPanel(-.95,D/2-.14,.95,1.10,1.86);
+    galleryPanel(.45,D/2-.14,.95,1.10,1.86);
+    // Tailored bolster pillows across the three-seat upholstered sofa.
+    for(const z of [sofaZ-.88,sofaZ,sofaZ+.88]){
+      cushion(sofaX-.15,.92,z,.22,.30,.52,upholstery);
+    }
     // Practical minibar: actual three-dimensional cabinet, fridge door, shelf, kettle and cup.
     function minibar(x,z){
       rounded(.67,1.07,1.02,.048,walnut,x,.56,z);
@@ -635,7 +670,7 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         <div ref={rootRef} className="nrw-canvas" tabIndex={-1}/>
         {loading&&!error&&<div className="nrw-loading">{spec.title} ve 3B mobilyalar yükleniyor…</div>}
         {error&&<div className="nrw-error" role="alert">{error}</div>}
-        {!error&&<div className="nrw-viewport-top"><span>✦ NOVA STAY</span><span>3B SERBEST GEZİ · {spec.name} {kind === "suite" ? "45" : "44"}</span></div>}
+        {!error&&<div className="nrw-viewport-top"><span>✦ NOVA STAY</span><span>3B SERBEST GEZİ · {spec.name} {kind === "suite" ? "46" : "46"}</span></div>}
         {!error&&<div className="nrw-hint"><span className="nrw-hint-icon">✥</span><span>Fareyle etrafına bak<br/>Oklarla veya tekerlekle odanın içinde yürü</span></div>}
         {!error&&<div className="nrw-walk-pad" role="group" aria-label="Oda içinde hareket">
           <Arrow direction="forward" extraClass="nrw-pad-up" label="İleri yürü" onPress={press} onRelease={release}>↑</Arrow>
@@ -650,7 +685,7 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         <button type="button" onClick={()=>engineRef.current?.reset()} disabled={!!error}>↺ Girişe dön</button>
       </div>
       <div className="nrw-footer">
-        <p><strong>{spec.title} · {kind === "suite" ? "45. Suite mimari yenilemesi" : "44. Gezilebilir tasarım"}</strong><span>{kind==="suite"?"Ayrı lounge, yatak odası, gardırop ve minibar; aradaki geçitten yürüyerek ilerleyin.":"Kompakt queen yataklı, açık meşe ve krem tonlarında farklı bir oda."} Rezervasyon mevcut API üzerinden yapılır.</span></p>
+        <p><strong>{spec.title} · {kind === "suite" ? "46. Suite görsel yenileme" : "46. Standard görsel yenileme"}</strong><span>{kind==="suite"?"Ayrı lounge, yatak odası, gardırop ve minibar; aradaki geçitten yürüyerek ilerleyin.":"Kompakt queen yataklı, açık meşe ve krem tonlarında farklı bir oda."} Rezervasyon mevcut API üzerinden yapılır.</span></p>
         <div className="nrw-footer-actions"><button type="button" className="nrw-choose" onClick={onChoose}>Bu Odayı Seç →</button></div>
       </div>
     </section>
