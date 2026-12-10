@@ -18,7 +18,12 @@ function formatDate(value) {
 }
 
 const statusText = { pending: "Onay bekliyor", confirmed: "Onaylandı", cancelled: "İptal edildi" };
-
+const checkinText = {
+  requested: "Talep bekliyor",
+  approved: "Talep onaylandı",
+  checked_in: "Giriş yapıldı",
+  checked_out: "Çıkış tamamlandı"
+};
 async function request(path, token, options = {}) {
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -167,6 +172,17 @@ export default function AdminDashboard({ onBack }) {
         ? { ...current, status: event.status } : current);
       setReloadVersion((v) => v + 1);
     });
+    socket.on("checkin:requested", (event) => {
+      showToast(`Rezervasyon #${event.reservationId} için check-in talebi geldi.`, "updated");
+      setReloadVersion((v) => v + 1);
+    });
+    socket.on("checkin:updated", (event) => {
+      showToast(`Rezervasyon #${event.reservationId} check-in durumu güncellendi.`, "updated");
+      setDetail((current) => current?.id === event.reservationId
+        ? { ...current, checkinStatus: event.status } : current);
+      setReloadVersion((v) => v + 1);
+    });
+
     socket.on("reservation:deleted", (event) => {
       showToast(`Rezervasyon #${event.reservationId} silindi.`, "deleted");
       setDetail((current) => current?.id === event.reservationId ? null : current);
@@ -291,6 +307,62 @@ export default function AdminDashboard({ onBack }) {
       setReloadVersion((value) => value + 1);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  }
+async function approveCheckin() {
+  if (!detail || actionLoading) return;
+
+  setActionLoading(true);
+  setError("");
+  setNotice("");
+
+  try {
+    const data = await request(
+      `/api/admin/reservations/${detail.id}/checkin/approve`,
+      token,
+      { method: "PATCH" }
+    );
+
+    setDetail((old) => old ? {
+      ...old,
+      checkinStatus: data.checkin.status,
+      arrivalTime: data.checkin.arrivalTime
+    } : old);
+
+    setNotice("Dijital check-in talebi onaylandı.");
+    setReloadVersion((value) => value + 1);
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setActionLoading(false);
+  }
+}
+  async function updateCheckin(action) {
+    if (!detail || actionLoading) return;
+    const reservationId = detail.id;
+    const label = action === "check_in" ? "giriş" : "çıkış";
+    if (!window.confirm(`#${reservationId} için ${label} işlemini onaylıyor musunuz?`)) return;
+    setActionLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      const data = await request(`/api/admin/reservations/${reservationId}/checkin`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ action })
+      });
+      setDetail((old) => old?.id === reservationId ? {
+        ...old,
+        checkinStatus: data.checkin.status,
+        arrivalTime: data.checkin.arrivalTime,
+        checkedInAt: data.checkin.checkedInAt,
+        checkedOutAt: data.checkin.checkedOutAt
+      } : old);
+      setNotice(`Rezervasyon #${reservationId}: ${checkinText[data.checkin.status]}.`);
+      setReloadVersion((v) => v + 1);
+    } catch (err) {
+      setError(err.message || "Check-in işlemi başarısız.");
     } finally {
       setActionLoading(false);
     }
@@ -443,7 +515,8 @@ export default function AdminDashboard({ onBack }) {
                         <td>{item.roomType}<small>Oda {item.roomNumber}</small></td>
                         <td>{formatDate(item.checkIn)}<small>{formatDate(item.checkOut)} çıkış</small></td>
                         <td>{formatMoney(item.totalPrice)}</td>
-                        <td><span className={`admin-status admin-status-${item.status}`}>{statusText[item.status] ?? item.status}</span></td>
+                        <td><span className={`admin-status admin-status-${item.status}`}>{statusText[item.status] ?? item.status}</span>
+                          {item.checkinStatus && <small>Check-in: {checkinText[item.checkinStatus] || item.checkinStatus}</small>}</td>
                         <td><button type="button" className="admin-details-button" onClick={() => showDetail(item.id)}>Detay</button></td>
                       </tr>
                     ))}
@@ -471,10 +544,24 @@ export default function AdminDashboard({ onBack }) {
               <p><span>Giriş / Çıkış</span><strong>{formatDate(detail.checkIn)} – {formatDate(detail.checkOut)}</strong></p>
               <p><span>Toplam</span><strong>{formatMoney(detail.totalPrice)}</strong></p>
               <p><span>Durum</span><strong>{statusText[detail.status] || detail.status}</strong></p>
+              <p><span>Dijital check-in</span><strong>{checkinText[detail.checkinStatus] || "Talep yok"}</strong></p>
+              {detail.arrivalTime && <p><span>Tahmini varış saati</span><strong>{detail.arrivalTime}</strong></p>}
+              {detail.checkedInAt && <p><span>Gerçek giriş</span><strong>{new Date(detail.checkedInAt).toLocaleString("tr-TR")}</strong></p>}
+              {detail.checkedOutAt && <p><span>Gerçek çıkış</span><strong>{new Date(detail.checkedOutAt).toLocaleString("tr-TR")}</strong></p>}
             </div>
             <div className="admin-detail-actions">
+              {detail.status === "confirmed" && detail.checkinStatus === "requested" &&
+  <button type="button" className="admin-primary" disabled={actionLoading}
+    onClick={() => approveCheckin()}>Talebi Onayla</button>}
+
+{detail.status === "confirmed" && detail.checkinStatus === "approved" &&
+  <button type="button" className="admin-primary" disabled={actionLoading}
+    onClick={() => updateCheckin("check_in")}>Girişi Onayla</button>}
+              {detail.status === "confirmed" && detail.checkinStatus === "checked_in" &&
+                <button type="button" className="admin-primary" disabled={actionLoading}
+                  onClick={() => updateCheckin("check_out")}>Çıkışı Tamamla</button>}
               {detail.status === "pending" && <button type="button" className="admin-primary" disabled={actionLoading} onClick={() => changeStatus("confirmed")}>Rezervasyonu Onayla</button>}
-              {detail.status !== "cancelled" && <button type="button" className="admin-outline admin-danger" disabled={actionLoading} onClick={() => changeStatus("cancelled")}>Rezervasyonu İptal Et</button>}
+              {detail.status !== "cancelled" && !["checked_in", "checked_out"].includes(detail.checkinStatus) && <button type="button" className="admin-outline admin-danger" disabled={actionLoading} onClick={() => changeStatus("cancelled")}>Rezervasyonu İptal Et</button>}
               {detail.status === "cancelled" && <button type="button" className="admin-outline admin-danger" disabled={actionLoading} onClick={deleteReservation}>İptal Edilmiş Kaydı Sil</button>}
             </div>
           </section>}

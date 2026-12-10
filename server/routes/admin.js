@@ -162,12 +162,16 @@ router.get("/reservations/:id", async (req, res) => {
       `SELECT b.id, g.full_name AS guest_name, g.email AS guest_email,
               g.phone AS guest_phone, r.room_number, rt.name AS room_type,
               b.check_in, b.check_out, b.total_price, b.status, b.created_at,
-               COALESCE(re.items, '[]'::jsonb) AS extras, COALESCE(re.extras_total, 0) AS extras_total
+       COALESCE(re.items, '[]'::jsonb) AS extras,
+       COALESCE(re.extras_total, 0) AS extras_total,
+       ci.status AS checkin_status,
+       to_char(ci.arrival_time, 'HH24:MI') AS arrival_time       
        FROM reservations b
        JOIN guests g ON g.id = b.guest_id
        JOIN rooms r ON r.id = b.room_id
        JOIN room_types rt ON rt.id = r.room_type_id
        LEFT JOIN reservation_extras re ON re.reservation_id = b.id
+       LEFT JOIN reservation_checkins ci ON ci.reservation_id = b.id
        WHERE b.id = $1`,
       [id]
     );
@@ -183,7 +187,10 @@ router.get("/reservations/:id", async (req, res) => {
         roomType: row.room_type, checkIn: row.check_in,
         checkOut: row.check_out, totalPrice: Number(row.total_price),
         extrasTotal: Number(row.extras_total), extras: row.extras,
-        status: row.status, createdAt: row.created_at
+        status: row.status,
+        checkinStatus: row.checkin_status,
+        arrivalTime: row.arrival_time,
+        createdAt: row.created_at
       }
     });
   } catch (error) {
@@ -277,6 +284,133 @@ router.delete("/reservations/:id", async (req, res) => {
   } catch (error) {
     console.error("Admin reservation delete error:", error.message);
     return res.status(500).json({ success: false, message: "Rezervasyon silinemedi." });
+  }
+});
+
+router.patch("/reservations/:id/checkin", async (req, res) => {
+  const id = Number(req.params.id);
+  const action = req.body?.action;
+
+  if (
+    !Number.isSafeInteger(id) ||
+    id <= 0 ||
+    id > 2147483647 ||
+    !["checkin", "checkout"].includes(action)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Gecersiz rezervasyon veya islem."
+    });
+  }
+
+  const isCheckin = action === "checkin";
+  const expected = isCheckin ? "approved" : "checked_in";
+  const next = isCheckin ? "checked_in" : "checked_out";
+  const timestampColumn = isCheckin
+    ? "checked_in_at"
+    : "checked_out_at";
+
+  try {
+    const result = await pool.query(
+      `UPDATE reservation_checkins ci
+       SET status = $2,
+           ${timestampColumn} = NOW()
+       FROM reservations b
+       WHERE ci.reservation_id = $1
+         AND b.id = ci.reservation_id
+         AND b.status = 'confirmed'
+         AND b.check_in <= CURRENT_DATE
+         AND ci.status = $3
+       RETURNING ci.reservation_id, ci.status`,
+      [id, next, expected]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Islem uygun degil. Rezervasyon tarihi ve check-in durumunu kontrol edin."
+      });
+    }
+
+    emitToAdmins("reservation:updated", {
+      reservationId: id,
+      checkinStatus: next
+    });
+
+    return res.json({
+      success: true,
+      message: isCheckin
+        ? "Misafir girisi onaylandi."
+        : "Misafir cikisi tamamlandi.",
+      checkin: result.rows[0]
+    });
+  } catch (error) {
+    console.error("Admin check-in error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Check-in islemi tamamlanamadi."
+    });
+  }
+});
+
+router.patch("/reservations/:id/checkin/approve", async (req, res) => {
+  const id = Number(req.params.id);
+
+  if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) {
+    return res.status(400).json({
+      success: false,
+      message: "Gecersiz rezervasyon numarasi."
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE reservation_checkins ci
+       SET status = 'approved'
+       FROM reservations b
+       WHERE ci.reservation_id = $1
+         AND b.id = ci.reservation_id
+         AND b.status = 'confirmed'
+         AND ci.status = 'requested'
+         AND b.check_out > CURRENT_DATE
+       RETURNING
+         ci.reservation_id,
+         ci.status,
+         to_char(ci.arrival_time, 'HH24:MI') AS arrival_time`,
+      [id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Talep bulunamadi veya onaylanmaya uygun degil."
+      });
+    }
+
+    try {
+      emitToAdmins("checkin:approved", {
+        reservationId: id,
+        status: "approved"
+      });
+    } catch (notificationError) {
+      console.error("Check-in notification error:", notificationError.message);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Dijital check-in talebi onaylandi.",
+      checkin: {
+        reservationId: result.rows[0].reservation_id,
+        status: result.rows[0].status,
+        arrivalTime: result.rows[0].arrival_time
+      }
+    });
+  } catch (error) {
+    console.error("Check-in approval error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Check-in talebi onaylanamadi."
+    });
   }
 });
 
