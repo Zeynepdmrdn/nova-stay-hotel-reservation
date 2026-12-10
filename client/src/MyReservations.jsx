@@ -38,7 +38,9 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
   const [dateBusy, setDateBusy] = useState(false);
   const [dateError, setDateError] = useState("");
   const [dateNotice, setDateNotice] = useState("");
-
+  const [arrivalTimes, setArrivalTimes] = useState({});
+  const [checkinBusyId, setCheckinBusyId] = useState(null);
+  const [checkinError, setCheckinError] = useState("");
   // Tarih dogrudan PostgreSQL DATE alanindan gelir; yerel gun ile kiyasla.
   const today = (() => {
     const now = new Date();
@@ -126,6 +128,59 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
       setDateBusy(false);
     }
   }
+  
+async function requestCheckin(id) {
+  if (checkinBusyId !== null) return;
+
+  const arrivalTime = arrivalTimes[id] || "14:00";
+
+  setCheckinBusyId(id);
+  setCheckinError("");
+  setNotice("");
+
+  try {
+    const response = await fetch(
+      `${API_URL}/api/customer/reservations/${id}/checkin`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ arrivalTime })
+      }
+    );
+
+    if (response.status === 401) {
+      onSessionExpired();
+      return;
+    }
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.message || "Check-in talebi gönderilemedi.");
+    }
+
+    setReservations((items) =>
+      items.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              checkinStatus: data.checkin.status,
+              arrivalTime
+            }
+          : item
+      )
+    );
+
+    setNotice(`#${id} numaralı rezervasyonun check-in talebi alındı.`);
+  } catch (err) {
+    setCheckinError(err.message || "Sunucuyla bağlantı kurulamadı.");
+  } finally {
+    setCheckinBusyId(null);
+  }
+}
 
   async function cancelReservation(id) {
     if (cancellingId !== null) return;
@@ -206,6 +261,7 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
         {loading && <p className="ns-my-state" role="status">Rezervasyonların yükleniyor...</p>}
         {error && <p className="ns-my-error" role="alert">{error}</p>}
         {actionError && <p className="ns-my-error" role="alert">{actionError}</p>}
+        {checkinError && <p className="ns-my-error" role="alert">{checkinError}</p>}
         {notice && <p className="ns-my-notice" role="status">{notice}</p>}
         {dateNotice && <p className="ns-my-notice" role="status">{dateNotice}</p>}
         {!loading && !error && reservations.length === 0 && (
@@ -289,6 +345,69 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
                           </div>
                         )}
                       </section>
+<section className="ns-manage-section" aria-label="Dijital check-in">
+  <h3>Dijital Check-in</h3>
+
+  {item.checkinStatus ? (
+    <div role="status">
+      <p>
+        Durum: <strong>
+          {{
+            requested: "Talep gönderildi",
+            checked_in: "Giriş yapıldı",
+            checked_out: "Çıkış tamamlandı"
+          }[item.checkinStatus] || item.checkinStatus}
+        </strong>
+      </p>
+      {item.arrivalTime && (
+        <p>Tahmini varış: {item.arrivalTime}</p>
+      )}
+    </div>
+  ) : (
+    <p>Henüz dijital check-in talebi oluşturulmadı.</p>
+  )}
+
+  {item.status === "confirmed" &&
+    (!item.checkinStatus || item.checkinStatus === "requested") &&
+    dateKey(item.checkOut) > today && (
+      <div className="ns-manage-date-panel">
+        <label>
+          Tahmini varış saati
+          <input
+            type="time"
+            value={arrivalTimes[item.id] ?? item.arrivalTime ?? "14:00"}
+            onChange={(event) =>
+              setArrivalTimes((current) => ({
+                ...current,
+                [item.id]: event.target.value
+              }))
+            }
+          />
+        </label>
+
+        <button
+          type="button"
+          disabled={checkinBusyId !== null}
+          onClick={() => requestCheckin(item.id)}
+        >
+          {checkinBusyId === item.id
+            ? "Talep gönderiliyor…"
+            : item.checkinStatus === "requested"
+              ? "Varış Saatini Güncelle"
+              : "Check-in Talebi Gönder"}
+        </button>
+      </div>
+    )}
+
+  {item.status === "pending" && (
+    <p>Check-in talebi için rezervasyonun onaylanması gerekiyor.</p>
+  )}
+
+  {item.status === "cancelled" && (
+    <p>İptal edilmiş rezervasyon için check-in yapılamaz.</p>
+  )}
+</section>
+
                       <section className="ns-manage-danger" aria-label="Kritik işlemler">
                         <h3>Danger Zone · Kritik İşlemler</h3>
                         <p>Rezervasyon iptali geri alınamaz. İptal etmeden önce bilgilerini kontrol et.</p>

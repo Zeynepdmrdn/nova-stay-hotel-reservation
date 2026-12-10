@@ -18,11 +18,14 @@ router.get("/reservations", async (req, res) => {
       `SELECT b.id, b.check_in, b.check_out, b.total_price, b.status, b.created_at,
               r.room_number, rt.name AS room_type,
                COALESCE(re.items, '[]'::jsonb) AS extras,
-               COALESCE(re.extras_total, 0) AS extras_total
+               COALESCE(re.extras_total, 0) AS extras_total,
+ci.status AS checkin_status,
+to_char(ci.arrival_time, 'HH24:MI') AS arrival_time
        FROM reservations b
        JOIN rooms r ON r.id = b.room_id
        JOIN room_types rt ON rt.id = r.room_type_id
        LEFT JOIN reservation_extras re ON re.reservation_id = b.id
+       LEFT JOIN reservation_checkins ci ON ci.reservation_id = b.id
        WHERE b.user_id = $1
        ORDER BY b.created_at DESC, b.id DESC`,
       [req.auth.userId]
@@ -39,6 +42,8 @@ router.get("/reservations", async (req, res) => {
         extrasTotal: Number(row.extras_total),
         extras: row.extras,
         status: row.status,
+        checkinStatus: row.checkin_status,
+        arrivalTime: row.arrival_time,
         createdAt: row.created_at
       }))
     });
