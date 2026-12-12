@@ -1,3 +1,4 @@
+
 const express = require("express");
 const pool = require("../db");
 const requireAuth = require("../middleware/requireAuth");
@@ -6,12 +7,15 @@ const { emitToAdmins } = require("../realtime");
 
 const router = express.Router();
 
-// Bu router'daki TUM endpoint'ler JWT + veritabanindan admin rolu ister.
-// Token yok/gecersiz: 401; giris yapmis normal kullanici: 403.
+// Tum admin endpoint'leri JWT ve admin rolu gerektirir.
 router.use(requireAuth, requireRole("admin"));
 
-// GET /api/admin/reservations?page=1&status=all&search=ayse
-// Arama, durum filtresi ve sayfalama sunucu tarafinda uygulanir.
+function validId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 && id <= 2147483647;
+}
+
+// GET /api/admin/reservations
 router.get("/reservations", async (req, res) => {
   const page = req.query.page === undefined ? 1 : Number(req.query.page);
   const pageSize = 20;
@@ -21,19 +25,21 @@ router.get("/reservations", async (req, res) => {
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000) {
     return res.status(400).json({
       success: false,
-      message: "Sayfa numarasi pozitif bir tam sayi olmalidir."
+      message: "Sayfa numarasi gecersiz."
     });
   }
+
   if (!["all", "pending", "confirmed", "cancelled"].includes(status)) {
     return res.status(400).json({
       success: false,
-      message: "Gecersiz rezervasyon durumu."
+      message: "Rezervasyon durumu gecersiz."
     });
   }
+
   if (typeof rawSearch !== "string" || rawSearch.trim().length > 100) {
     return res.status(400).json({
       success: false,
-      message: "Arama metni en fazla 100 karakter olmalidir."
+      message: "Arama metni en fazla 100 karakter olabilir."
     });
   }
 
@@ -41,30 +47,29 @@ router.get("/reservations", async (req, res) => {
   const selectedStatus = status === "all" ? null : status;
   const offset = (page - 1) * pageSize;
 
-  // "4" ve "#4" aramalari tam rezervasyon numarasini da eslestirir.
   const idText = search?.startsWith("#") ? search.slice(1) : search;
   const idNumber = /^\d+$/.test(idText || "") ? Number(idText) : null;
-  const searchId = Number.isSafeInteger(idNumber) && idNumber > 0 && idNumber <= 2147483647
-    ? idNumber : null;
+  const searchId = validId(idNumber) ? idNumber : null;
 
-  // Parametreli sorgu: kullanici girdisi SQL koduna eklenmez.
-  // strpos kullanimi %, _ gibi karakterlerin joker karaktere donusmesini engeller.
   const filters = `
     FROM reservations b
     JOIN guests g ON g.id = b.guest_id
     JOIN rooms r ON r.id = b.room_id
     JOIN room_types rt ON rt.id = r.room_type_id
     LEFT JOIN reservation_extras re ON re.reservation_id = b.id
+    LEFT JOIN reservation_checkins ci ON ci.reservation_id = b.id
     WHERE ($1::text IS NULL OR b.status = $1)
       AND (
         $2::text IS NULL
         OR strpos(lower(g.full_name), lower($2)) > 0
         OR strpos(lower(g.email), lower($2)) > 0
         OR ($3::int IS NOT NULL AND b.id = $3)
-      )`;
+      )
+  `;
 
   try {
     const params = [selectedStatus, search, searchId];
+
     const [list, counts] = await Promise.all([
       pool.query(
         `SELECT
@@ -78,9 +83,10 @@ router.get("/reservations", async (req, res) => {
            b.check_out,
            b.total_price,
            COALESCE(re.items, '[]'::jsonb) AS extras,
-            COALESCE(re.extras_total, 0) AS extras_total,
-            b.status,
-           b.created_at
+           COALESCE(re.extras_total, 0) AS extras_total,
+           b.status,
+           b.created_at,
+           ci.status AS checkin_status
          ${filters}
          ORDER BY b.created_at DESC, b.id DESC
          LIMIT $4 OFFSET $5`,
@@ -93,6 +99,7 @@ router.get("/reservations", async (req, res) => {
     ]);
 
     const total = counts.rows[0].total;
+
     return res.status(200).json({
       success: true,
       page,
@@ -113,11 +120,13 @@ router.get("/reservations", async (req, res) => {
         extrasTotal: Number(row.extras_total),
         extras: row.extras,
         status: row.status,
+        checkinStatus: row.checkin_status,
         createdAt: row.created_at
       }))
     });
   } catch (error) {
-    console.error("Admin reservations search error:", error.message);
+    console.error("Admin reservations error:", error.message);
+
     return res.status(500).json({
       success: false,
       message: "Rezervasyon listesi alinamadi."
@@ -125,7 +134,7 @@ router.get("/reservations", async (req, res) => {
   }
 });
 
-// GET /api/admin/summary - Yonetici paneli icin durum sayilari
+// GET /api/admin/summary
 router.get("/summary", async (_req, res) => {
   try {
     const result = await pool.query(
@@ -143,6 +152,7 @@ router.get("/summary", async (_req, res) => {
     });
   } catch (error) {
     console.error("Admin summary error:", error.message);
+
     return res.status(500).json({
       success: false,
       message: "Yonetici ozeti alinamadi."
@@ -150,22 +160,37 @@ router.get("/summary", async (_req, res) => {
   }
 });
 
-// GET /api/admin/reservations/:id - tek rezervasyonun detaylari
+// GET /api/admin/reservations/:id
 router.get("/reservations/:id", async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return res.status(400).json({ success: false, message: "Gecersiz rezervasyon numarasi." });
+  if (!validId(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: "Gecersiz rezervasyon numarasi."
+    });
   }
+
+  const id = Number(req.params.id);
 
   try {
     const result = await pool.query(
-      `SELECT b.id, g.full_name AS guest_name, g.email AS guest_email,
-              g.phone AS guest_phone, r.room_number, rt.name AS room_type,
-              b.check_in, b.check_out, b.total_price, b.status, b.created_at,
-       COALESCE(re.items, '[]'::jsonb) AS extras,
-       COALESCE(re.extras_total, 0) AS extras_total,
-       ci.status AS checkin_status,
-       to_char(ci.arrival_time, 'HH24:MI') AS arrival_time       
+      `SELECT
+         b.id,
+         g.full_name AS guest_name,
+         g.email AS guest_email,
+         g.phone AS guest_phone,
+         r.room_number,
+         rt.name AS room_type,
+         b.check_in,
+         b.check_out,
+         b.total_price,
+         b.status,
+         b.created_at,
+         COALESCE(re.items, '[]'::jsonb) AS extras,
+         COALESCE(re.extras_total, 0) AS extras_total,
+         ci.status AS checkin_status,
+         to_char(ci.arrival_time, 'HH24:MI') AS arrival_time,
+         ci.checked_in_at,
+         ci.checked_out_at
        FROM reservations b
        JOIN guests g ON g.id = b.guest_id
        JOIN rooms r ON r.id = b.room_id
@@ -175,127 +200,221 @@ router.get("/reservations/:id", async (req, res) => {
        WHERE b.id = $1`,
       [id]
     );
-    if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: "Rezervasyon bulunamadi." });
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Rezervasyon bulunamadi."
+      });
     }
+
     const row = result.rows[0];
+
     return res.status(200).json({
       success: true,
       reservation: {
-        id: row.id, guestName: row.guest_name, guestEmail: row.guest_email,
-        guestPhone: row.guest_phone, roomNumber: row.room_number,
-        roomType: row.room_type, checkIn: row.check_in,
-        checkOut: row.check_out, totalPrice: Number(row.total_price),
-        extrasTotal: Number(row.extras_total), extras: row.extras,
+        id: row.id,
+        guestName: row.guest_name,
+        guestEmail: row.guest_email,
+        guestPhone: row.guest_phone,
+        roomNumber: row.room_number,
+        roomType: row.room_type,
+        checkIn: row.check_in,
+        checkOut: row.check_out,
+        totalPrice: Number(row.total_price),
+        extrasTotal: Number(row.extras_total),
+        extras: row.extras,
         status: row.status,
         checkinStatus: row.checkin_status,
         arrivalTime: row.arrival_time,
+        checkedInAt: row.checked_in_at,
+        checkedOutAt: row.checked_out_at,
         createdAt: row.created_at
       }
     });
   } catch (error) {
     console.error("Admin reservation detail error:", error.message);
-    return res.status(500).json({ success: false, message: "Rezervasyon detayi alinamadi." });
+
+    return res.status(500).json({
+      success: false,
+      message: "Rezervasyon detayi alinamadi."
+    });
   }
 });
 
-// PATCH /api/admin/reservations/:id/status - onay veya iptal
+// PATCH /api/admin/reservations/:id/status
 router.patch("/reservations/:id/status", async (req, res) => {
-  const id = Number(req.params.id);
-  const status = req.body?.status;
-
-  if (!Number.isSafeInteger(id) || id <= 0 ||
-      !["confirmed", "cancelled"].includes(status)) {
+  if (
+    !validId(req.params.id) ||
+    !["confirmed", "cancelled"].includes(req.body?.status)
+  ) {
     return res.status(400).json({
       success: false,
-      message: "Gecerli rezervasyon numarasi ve confirmed/cancelled durumu giriniz."
+      message: "Gecersiz rezervasyon veya durum."
     });
   }
 
+  const id = Number(req.params.id);
+  const nextStatus = req.body.status;
+
   let client;
+  let committed = false;
+
   try {
     client = await pool.connect();
     await client.query("BEGIN");
 
     const found = await client.query(
-      "SELECT id, status FROM reservations WHERE id = $1 FOR UPDATE",
+      `SELECT id, status
+       FROM reservations
+       WHERE id = $1
+       FOR UPDATE`,
       [id]
     );
-    if (found.rows.length === 0) {
-      await client.query("ROLLBACK");
-      return res.status(404).json({ success: false, message: "Rezervasyon bulunamadi." });
-    }
 
-    const current = found.rows[0].status;
-    // Iptal edilmis rezervasyon tekrar onaylanamaz; oda baskasina verilmis olabilir.
-    if (current === "cancelled" && status === "confirmed") {
+    if (found.rowCount === 0) {
       await client.query("ROLLBACK");
-      return res.status(409).json({
+
+      return res.status(404).json({
         success: false,
-        message: "Iptal edilen rezervasyon yeniden onaylanamaz. Yeni rezervasyon olusturun."
+        message: "Rezervasyon bulunamadi."
       });
     }
 
+    const current = found.rows[0].status;
+
+    if (current === "cancelled" && nextStatus === "confirmed") {
+      await client.query("ROLLBACK");
+
+      return res.status(409).json({
+        success: false,
+        message: "Iptal edilen rezervasyon yeniden onaylanamaz."
+      });
+    }
+
+    // Giris yapilmis veya tamamlanmis konaklama iptal edilemez.
+    if (nextStatus === "cancelled") {
+      const checkin = await client.query(
+        `SELECT status
+         FROM reservation_checkins
+         WHERE reservation_id = $1`,
+        [id]
+      );
+
+      if (["checked_in", "checked_out"].includes(checkin.rows[0]?.status)) {
+        await client.query("ROLLBACK");
+
+        return res.status(409).json({
+          success: false,
+          message: "Giris yapilmis bir konaklama iptal edilemez."
+        });
+      }
+    }
+
     const updated = await client.query(
-      `UPDATE reservations SET status = $2
-       WHERE id = $1 RETURNING id, status`,
-      [id, status]
+      `UPDATE reservations
+       SET status = $2
+       WHERE id = $1
+       RETURNING id, status`,
+      [id, nextStatus]
     );
+
     await client.query("COMMIT");
-    if (current !== updated.rows[0].status) {
-      emitToAdmins("reservation:updated", { reservationId: id, status: updated.rows[0].status });
+    committed = true;
+
+    if (current !== nextStatus) {
+      try {
+        emitToAdmins("reservation:updated", {
+          reservationId: id,
+          status: nextStatus
+        });
+      } catch (notificationError) {
+        console.error("Reservation notification error:", notificationError.message);
+      }
     }
-    return res.status(200).json({ success: true, reservation: updated.rows[0] });
+
+    return res.status(200).json({
+      success: true,
+      reservation: updated.rows[0]
+    });
   } catch (error) {
-    if (client) {
-      try { await client.query("ROLLBACK"); } catch (_) { /* baglanti zaten kapanmis olabilir */ }
+    if (client && !committed) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (_) {
+        // Baglanti kapanmis olabilir.
+      }
     }
+
     console.error("Admin reservation update error:", error.message);
-    return res.status(500).json({ success: false, message: "Rezervasyon guncellenemedi." });
+
+    return res.status(500).json({
+      success: false,
+      message: "Rezervasyon guncellenemedi."
+    });
   } finally {
     if (client) client.release();
   }
 });
 
-// DELETE /api/admin/reservations/:id - yalnizca iptal edilmis kayit silinebilir
+// DELETE /api/admin/reservations/:id
 router.delete("/reservations/:id", async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return res.status(400).json({ success: false, message: "Gecersiz rezervasyon numarasi." });
+  if (!validId(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: "Gecersiz rezervasyon numarasi."
+    });
   }
+
+  const id = Number(req.params.id);
 
   try {
     const deleted = await pool.query(
-      "DELETE FROM reservations WHERE id = $1 AND status = 'cancelled' RETURNING id",
+      `DELETE FROM reservations
+       WHERE id = $1 AND status = 'cancelled'
+       RETURNING id`,
       [id]
     );
+
     if (deleted.rowCount === 1) {
-      emitToAdmins("reservation:deleted", { reservationId: id });
+      emitToAdmins("reservation:deleted", {
+        reservationId: id
+      });
+
       return res.status(204).end();
     }
-    const found = await pool.query("SELECT status FROM reservations WHERE id = $1", [id]);
+
+    const found = await pool.query(
+      "SELECT status FROM reservations WHERE id = $1",
+      [id]
+    );
+
     if (found.rowCount === 0) {
-      return res.status(404).json({ success: false, message: "Rezervasyon bulunamadi." });
+      return res.status(404).json({
+        success: false,
+        message: "Rezervasyon bulunamadi."
+      });
     }
+
     return res.status(409).json({
       success: false,
       message: "Silmek icin rezervasyonu once iptal etmelisiniz."
     });
   } catch (error) {
     console.error("Admin reservation delete error:", error.message);
-    return res.status(500).json({ success: false, message: "Rezervasyon silinemedi." });
+
+    return res.status(500).json({
+      success: false,
+      message: "Rezervasyon silinemedi."
+    });
   }
 });
 
+// PATCH /api/admin/reservations/:id/checkin
 router.patch("/reservations/:id/checkin", async (req, res) => {
-  const id = Number(req.params.id);
-  const action = req.body?.action;
-
   if (
-    !Number.isSafeInteger(id) ||
-    id <= 0 ||
-    id > 2147483647 ||
-    !["checkin", "checkout"].includes(action)
+    !validId(req.params.id) ||
+    !["checkin", "checkout"].includes(req.body?.action)
   ) {
     return res.status(400).json({
       success: false,
@@ -303,9 +422,12 @@ router.patch("/reservations/:id/checkin", async (req, res) => {
     });
   }
 
-  const isCheckin = action === "checkin";
+  const id = Number(req.params.id);
+  const isCheckin = req.body.action === "checkin";
+
   const expected = isCheckin ? "approved" : "checked_in";
   const next = isCheckin ? "checked_in" : "checked_out";
+
   const timestampColumn = isCheckin
     ? "checked_in_at"
     : "checked_out_at";
@@ -321,23 +443,32 @@ router.patch("/reservations/:id/checkin", async (req, res) => {
          AND b.status = 'confirmed'
          AND b.check_in <= CURRENT_DATE
          AND ci.status = $3
-       RETURNING ci.reservation_id, ci.status`,
+       RETURNING
+         ci.reservation_id,
+         ci.status,
+         to_char(ci.arrival_time, 'HH24:MI') AS "arrivalTime",
+         ci.checked_in_at AS "checkedInAt",
+         ci.checked_out_at AS "checkedOutAt"`,
       [id, next, expected]
     );
 
     if (result.rowCount === 0) {
       return res.status(409).json({
         success: false,
-        message: "Islem uygun degil. Rezervasyon tarihi ve check-in durumunu kontrol edin."
+        message: "Rezervasyon tarihi veya check-in durumu uygun degil."
       });
     }
 
-    emitToAdmins("reservation:updated", {
-      reservationId: id,
-      checkinStatus: next
-    });
+    try {
+      emitToAdmins("checkin:updated", {
+        reservationId: id,
+        status: next
+      });
+    } catch (notificationError) {
+      console.error("Check-in notification error:", notificationError.message);
+    }
 
-    return res.json({
+    return res.status(200).json({
       success: true,
       message: isCheckin
         ? "Misafir girisi onaylandi."
@@ -346,6 +477,7 @@ router.patch("/reservations/:id/checkin", async (req, res) => {
     });
   } catch (error) {
     console.error("Admin check-in error:", error.message);
+
     return res.status(500).json({
       success: false,
       message: "Check-in islemi tamamlanamadi."
@@ -353,15 +485,16 @@ router.patch("/reservations/:id/checkin", async (req, res) => {
   }
 });
 
+// PATCH /api/admin/reservations/:id/checkin/approve
 router.patch("/reservations/:id/checkin/approve", async (req, res) => {
-  const id = Number(req.params.id);
-
-  if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) {
+  if (!validId(req.params.id)) {
     return res.status(400).json({
       success: false,
       message: "Gecersiz rezervasyon numarasi."
     });
   }
+
+  const id = Number(req.params.id);
 
   try {
     const result = await pool.query(
@@ -376,7 +509,7 @@ router.patch("/reservations/:id/checkin/approve", async (req, res) => {
        RETURNING
          ci.reservation_id,
          ci.status,
-         to_char(ci.arrival_time, 'HH24:MI') AS arrival_time`,
+         to_char(ci.arrival_time, 'HH24:MI') AS "arrivalTime"`,
       [id]
     );
 
@@ -388,12 +521,12 @@ router.patch("/reservations/:id/checkin/approve", async (req, res) => {
     }
 
     try {
-      emitToAdmins("checkin:approved", {
+      emitToAdmins("checkin:updated", {
         reservationId: id,
         status: "approved"
       });
     } catch (notificationError) {
-      console.error("Check-in notification error:", notificationError.message);
+      console.error("Check-in approval notification error:", notificationError.message);
     }
 
     return res.status(200).json({
@@ -402,11 +535,12 @@ router.patch("/reservations/:id/checkin/approve", async (req, res) => {
       checkin: {
         reservationId: result.rows[0].reservation_id,
         status: result.rows[0].status,
-        arrivalTime: result.rows[0].arrival_time
+        arrivalTime: result.rows[0].arrivalTime
       }
     });
   } catch (error) {
     console.error("Check-in approval error:", error.message);
+
     return res.status(500).json({
       success: false,
       message: "Check-in talebi onaylanamadi."
