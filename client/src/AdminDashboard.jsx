@@ -342,7 +342,7 @@ async function approveCheckin() {
   async function updateCheckin(action) {
     if (!detail || actionLoading) return;
     const reservationId = detail.id;
-    const label = action === "check_in" ? "giriş" : "çıkış";
+    const label = action === "checkin" ? "giriş" : "çıkış";
     if (!window.confirm(`#${reservationId} için ${label} işlemini onaylıyor musunuz?`)) return;
     setActionLoading(true);
     setError("");
@@ -549,21 +549,41 @@ async function approveCheckin() {
               {detail.checkedInAt && <p><span>Gerçek giriş</span><strong>{new Date(detail.checkedInAt).toLocaleString("tr-TR")}</strong></p>}
               {detail.checkedOutAt && <p><span>Gerçek çıkış</span><strong>{new Date(detail.checkedOutAt).toLocaleString("tr-TR")}</strong></p>}
             </div>
-            <div className="admin-detail-actions">
-              {detail.status === "confirmed" && detail.checkinStatus === "requested" &&
-  <button type="button" className="admin-primary" disabled={actionLoading}
-    onClick={() => approveCheckin()}>Talebi Onayla</button>}
+            "<div className="admin-detail-actions">
 
-{detail.status === "confirmed" && detail.checkinStatus === "approved" &&
-  <button type="button" className="admin-primary" disabled={actionLoading}
-    onClick={() => updateCheckin("check_in")}>Girişi Onayla</button>}
-              {detail.status === "confirmed" && detail.checkinStatus === "checked_in" &&
-                <button type="button" className="admin-primary" disabled={actionLoading}
-                  onClick={() => updateCheckin("check_out")}>Çıkışı Tamamla</button>}
-              {detail.status === "pending" && <button type="button" className="admin-primary" disabled={actionLoading} onClick={() => changeStatus("confirmed")}>Rezervasyonu Onayla</button>}
-              {detail.status !== "cancelled" && !["checked_in", "checked_out"].includes(detail.checkinStatus) && <button type="button" className="admin-outline admin-danger" disabled={actionLoading} onClick={() => changeStatus("cancelled")}>Rezervasyonu İptal Et</button>}
-              {detail.status === "cancelled" && <button type="button" className="admin-outline admin-danger" disabled={actionLoading} onClick={deleteReservation}>İptal Edilmiş Kaydı Sil</button>}
-            </div>
+  {detail.status === "confirmed" && detail.checkinStatus === "requested" && (
+    <button
+      type="button"
+      className="admin-primary"
+      disabled={actionLoading}
+      onClick={approveCheckin}
+    >
+      Talebi Onayla
+    </button>
+  )}
+
+  {detail.status === "confirmed" && detail.checkinStatus === "approved" && (
+    <button
+      type="button"
+      className="admin-primary"
+      disabled={actionLoading}
+      onClick={() => updateCheckin("checkin")}
+    >
+      Girişi Onayla
+    </button>
+  )}
+
+  {detail.status === "confirmed" && detail.checkinStatus === "checked_in" && (
+    <button
+      type="button"
+      className="admin-primary"
+      disabled={actionLoading}
+      onClick={() => updateCheckin("checkout")}
+    >
+      Çıkışı Tamamla
+    </button>
+    )}
+         </div>
           </section>}
         </main>
       )}
