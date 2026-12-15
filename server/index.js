@@ -1,3 +1,4 @@
+const { sendActivationEmail } = require("./services/accountActivation");
 
 const express = require("express");
 const helmet = require("helmet");
@@ -6,6 +7,12 @@ const cors = require("cors");
 const pool = require("./db");
 const { createServer } = require("node:http");
 const { setupRealtime, emitToAdmins } = require("./realtime");
+const {
+  sendBookingInvitation,
+  guestAccessRouter
+} = require("./services/bookingInviteEmail");
+
+
 
 const app = express();
 app.use(helmet({
@@ -36,8 +43,12 @@ app.use("/api/auth/login", rateLimit({
 }));
 
 app.use("/api/auth", require("./routes/auth"));
+app.use("/api/account-activation", require("./services/accountActivation").router);
 app.use("/api/admin", require("./routes/admin"));
 app.use("/api/customer", require("./routes/customerReservations"));
+app.use("/guest-reservation", guestAccessRouter);
+app.use("/api/customer", require("./routes/claimFromLink"));
+app.use("/api/customer", require("./routes/reservationClaim"));
 app.use("/api/customer", require("./routes/reschedule48"));
 // 1. Backend kontrolü
 app.get("/api/health", (req, res) => {
@@ -130,7 +141,8 @@ app.post("/api/reservations", async (req, res) => {
     checkIn,
     checkOut,
     guests,
-    selectedExtras = []
+    selectedExtras = [],
+    accountAfterBooking = false
   } = req.body || {};
 
   // Misafir ve oda bilgilerini doğrula
@@ -258,20 +270,42 @@ app.post("/api/reservations", async (req, res) => {
     );
 
     await client.query(
-      `INSERT INTO reservation_extras (reservation_id, items, room_total, extras_total) VALUES ($1, $2::jsonb, $3, $4)`,
-      [booking.rows[0].id, JSON.stringify(priced.lines), priced.roomTotal, priced.extrasTotal]
-    );
-    // İşlemi tamamla
-    await client.query("COMMIT");
-    // A bildirim arizasi DB'de basarili rezervasyonu basarisiz gostermemeli.
-    try {
-      emitToAdmins("reservation:created", {
-        reservationId: booking.rows[0].id,
-        status: booking.rows[0].status
-      });
-    } catch (notificationError) {
-      console.error("Realtime notification error:", notificationError.message);
-    }
+  `INSERT INTO reservation_extras
+   (reservation_id, items, room_total, extras_total)
+   VALUES ($1, $2::jsonb, $3, $4)`,
+  [
+    booking.rows[0].id,
+    JSON.stringify(priced.lines),
+    priced.roomTotal,
+    priced.extrasTotal
+  ]
+);
+
+// 1. Rezervasyonu PostgreSQL'e kaydet
+await client.query("COMMIT");
+
+// 2. Otomatik test e-postasını gönder
+// E-posta hatası rezervasyonu etkilemez.
+(accountAfterBooking === true ? sendActivationEmail : sendBookingInvitation)({
+  reservationId: booking.rows[0].id,
+  email: email.trim(),
+  guestName: guestName.trim()
+}).catch((err) => {
+  console.error("Automatic reservation email error:", err.message);
+});
+
+// 3. Admin paneline bildirim gönder
+try {
+  emitToAdmins("reservation:created", {
+    reservationId: booking.rows[0].id,
+    status: booking.rows[0].status
+  });
+} catch (notificationError) {
+  console.error(
+    "Realtime notification error:",
+    notificationError.message
+  );
+}
     res.status(201).json({
       success: true,
       message: "Rezervasyon başarıyla oluşturuldu!",

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import AccountActivation from "./AccountActivation";
 import "./App.css";
 import HotelEntrance from "./HotelEntrance";
 import "./Checkout.css";
+import "./ReservationGuestForm.css";
 import AdminDashboard from "./AdminDashboard";
 import CustomerAuth from "./CustomerAuth";
 import MyReservations from "./MyReservations";
@@ -10,6 +12,7 @@ import BookingExtras from "./BookingExtras.jsx";
 import { quoteReservation } from "./bookingExtras";
 
 const API_URL = "http://localhost:3001";
+const initialActivationToken = new URLSearchParams(window.location.search).get("activate");
 
 const money = (amount) =>
   Number(amount).toLocaleString("tr-TR", {
@@ -42,6 +45,14 @@ function App() {
   const [myReservationsOpen, setMyReservationsOpen] = useState(false);
   // JWT is only kept in memory. Refreshing the page ends this customer session.
   const [customerSession, setCustomerSession] = useState(null);
+  const [activationToken, setActivationToken] = useState(initialActivationToken);
+  useEffect(() => {
+    if (initialActivationToken) {
+      const next = new URL(window.location.href);
+      next.searchParams.delete("activate");
+      window.history.replaceState({}, "", next.pathname + next.search + next.hash);
+    }
+  }, []);
   // Oda verileri
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -62,6 +73,8 @@ function App() {
   const [guestName, setGuestName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [accountAfterBooking, setAccountAfterBooking] = useState(false);
+  const [detailsConfirmed, setDetailsConfirmed] = useState(false);
 
   // Rezervasyon durumları
   const [submitting, setSubmitting] = useState(false);
@@ -299,7 +312,8 @@ function App() {
             guests: Number(guests),
             checkIn,
             checkOut,
-            selectedExtras
+            selectedExtras,
+            accountAfterBooking: !customerSession && accountAfterBooking
           })
         }
       );
@@ -332,6 +346,18 @@ function App() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (activationToken) {
+    return <AccountActivation token={activationToken}
+      onActivated={(session) => {
+        setCustomerSession(session);
+        setGuestName(session.user.fullName);
+        setEmail(session.user.email);
+        setActivationToken(null);
+        setMyReservationsOpen(true);
+      }}
+      onBack={() => setActivationToken(null)} />;
   }
 
   if (customerAuthOpen) {
@@ -591,64 +617,102 @@ function App() {
       {selectedRoom && (
         <section className="reservation-section" id="reservation-form">
           {!checkoutOpen ? (
-            <div className="reservation-panel">
-              <p className="section-label">ADIM 1 / 2 — MİSAFİR BİLGİLERİ</p>
-              <h2>Rezervasyonunuzu Tamamlayın</h2>
-              <p className="selected-room-text">
-                Seçilen oda: <strong>{selectedRoom.name}</strong>
-              </p>
-              <p className="reservation-dates">
-                {displayDate(checkIn)} — {displayDate(checkOut)} · {nights} gece
-              </p>
+            <div className="reservation-panel ns-guest-checkout">
+              <div className="ns-guest-topline">
+                <span className="ns-guest-step">ADIM 1 / 2 · MİSAFİR BİLGİLERİ</span>
+                <span className="ns-guest-security">Güvenli rezervasyon</span>
+              </div>
+              <h2>Rezervasyonunuzu tamamlayın</h2>
+              <p className="ns-guest-intro">Konaklamanıza son bir adım kaldı. Yalnızca gerekli iletişim bilgilerini istiyoruz.</p>
 
-              <form className="reservation-fields" onSubmit={prepareCheckout}>
-                <div className="form-field">
-                  <label htmlFor="full-name">Ad Soyad</label>
-                  <input
-                    id="full-name"
-                    type="text"
-                    autoComplete="name"
-                    placeholder="Adınız ve soyadınız"
-                    value={guestName}
-                    onChange={(e) => setGuestName(e.target.value)}
-                    readOnly={Boolean(customerSession)}
-                    required
-                  />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="email">E-posta</label>
-                  <input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="ornek@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    readOnly={Boolean(customerSession)}
-                    required
-                  />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="phone">Telefon</label>
-                  <input
-                    id="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder="05XX XXX XX XX"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                  />
-                </div>
-                <button type="submit" className="search-button reservation-submit">
-                  Özete ve Ödeme Seçimine Geç
-                </button>
-              </form>
+              <div className="ns-guest-layout">
+                <form className="ns-guest-form" onSubmit={prepareCheckout}>
+                  <div className="ns-guest-section-heading">
+                    <span className="ns-guest-section-number">01</span>
+                    <div>
+                      <h3>İletişim bilgileri</h3>
+                      <p>Rezervasyon bilgilerinizi bu adres üzerinden ileteceğiz.</p>
+                    </div>
+                  </div>
+                  <div className="ns-guest-field-grid">
+                    <div className="form-field ns-guest-wide">
+                      <label htmlFor="full-name">Ad soyad <span aria-hidden="true">*</span></label>
+                      <input id="full-name" type="text" autoComplete="name"
+                        placeholder="Adınız ve soyadınız" value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
+                        readOnly={Boolean(customerSession)} minLength={2} maxLength={100} required />
+                    </div>
+                    <div className="form-field ns-guest-wide">
+                      <label htmlFor="email">E-posta adresi <span aria-hidden="true">*</span></label>
+                      <input id="email" type="email" autoComplete="email" maxLength={254}
+                        placeholder="ornek@email.com" value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        readOnly={Boolean(customerSession)} required />
+                    </div>
+                    <div className="form-field ns-guest-wide">
+                      <label htmlFor="phone">Telefon numarası <span aria-hidden="true">*</span></label>
+                      <input id="phone" type="tel" autoComplete="tel" maxLength={30}
+                        placeholder="05XX XXX XX XX" value={phone}
+                        onChange={(e) => setPhone(e.target.value)} required />
+                    </div>
+                  </div>
 
-              {bookingStatus?.type === "error" && (
-                <p role="alert" className="booking-error">
-                  {bookingStatus.message}
-                </p>
-              )}
+                  <div className="ns-guest-divider" />
+                  <div className="ns-guest-section-heading">
+                    <span className="ns-guest-section-number">02</span>
+                    <div>
+                      <h3>Hesap tercihiniz</h3>
+                      <p>Üyelik rezervasyon yapmak için zorunlu değildir.</p>
+                    </div>
+                  </div>
+                  {customerSession ? (
+                    <div className="ns-guest-account-note">Mevcut NOVA STAY hesabınızla giriş yaptınız. Rezervasyon hesabınıza kaydedilecek.</div>
+                  ) : (
+                    <label className="ns-guest-choice">
+                      <input type="checkbox" checked={accountAfterBooking}
+                        onChange={(e) => setAccountAfterBooking(e.target.checked)} />
+                      <span>
+                        <strong>Rezervasyondan sonra ücretsiz hesap oluşturmak istiyorum.</strong>
+                        <small>Rezervasyon tamamlanınca kayıt ekranına geçebilirsiniz. Üyelik şu anda otomatik oluşturulmaz.</small>
+                      </span>
+                    </label>
+                  )}
+
+                  <div className="ns-guest-divider" />
+                  <div className="ns-guest-section-heading">
+                    <span className="ns-guest-section-number">03</span>
+                    <div>
+                      <h3>Bilgilerinizi kontrol edin</h3>
+                      <p>Kişisel verileriniz rezervasyon işlemleri için kullanılır. Canlı kullanımdan önce KVKK aydınlatma metni ayrıca yayınlanmalıdır.</p>
+                    </div>
+                  </div>
+                  <label className="ns-guest-choice ns-guest-confirm">
+                    <input type="checkbox" checked={detailsConfirmed}
+                      onChange={(e) => setDetailsConfirmed(e.target.checked)} required />
+                    <span><strong>Girdiğim iletişim bilgilerinin doğruluğunu onaylıyorum.</strong>
+                      <small>Bu kutu pazarlama izni veya KVKK açık rızası değildir.</small>
+                    </span>
+                  </label>
+                  <button type="submit" className="search-button reservation-submit ns-guest-next">
+                    Rezervasyon özetine devam et <span aria-hidden="true">→</span>
+                  </button>
+                  {bookingStatus?.type === "error" && (
+                    <p role="alert" className="booking-error">{bookingStatus.message}</p>
+                  )}
+                </form>
+
+                <aside className="ns-guest-summary" aria-label="Konaklama özeti">
+                  <div className="ns-guest-summary-label">SEÇİLEN KONAKLAMA</div>
+                  {selectedRoom.image && <img className="ns-guest-summary-img" src={selectedRoom.image} alt={selectedRoom.name} />}
+                  <h3>{selectedRoom.name}</h3>
+                  <div className="ns-guest-summary-row"><span>Giriş</span><strong>{displayDate(checkIn)}</strong></div>
+                  <div className="ns-guest-summary-row"><span>Çıkış</span><strong>{displayDate(checkOut)}</strong></div>
+                  <div className="ns-guest-summary-row"><span>Konaklama</span><strong>{nights} gece · {guests} kişi</strong></div>
+                  <div className="ns-guest-summary-row"><span>Gecelik fiyat</span><strong>{money(nightlyPrice)}</strong></div>
+                  <div className="ns-guest-summary-total"><span>Konaklama tutarı</span><strong>{money(nightlyPrice * nights)}</strong></div>
+                  <p>Ek hizmetleri ve nihai fiyatı bir sonraki adımda göreceksiniz. Henüz ödeme alınmaz.</p>
+                </aside>
+              </div>
             </div>
           ) : (
             <div className="checkout-panel">
@@ -752,6 +816,11 @@ function App() {
                     >
                       {bookingStatus.message}
                     </p>
+                  )}
+                  {bookingStatus?.type === "success" && !customerSession && accountAfterBooking && (
+                    <div className="ns-guest-account-next">
+                      <p>Rezervasyonunuz olusturuldu. Test e-postanizdaki hesap etkinlestirme baglantisini acin. Mevcut sifrenizle giris yapabilir veya yeni sifre belirleyebilirsiniz.</p>
+                    </div>
                   )}
                   {bookingStatus?.type === "success" && customerSession && (
                     <button type="button" className="checkout-back" onClick={() => {

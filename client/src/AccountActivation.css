@@ -1,0 +1,10 @@
+.ns-activation-page{min-height:100vh;display:grid;place-items:center;background:linear-gradient(130deg,#edf1f6,#fcfbf8);padding:24px;color:#24354a;font-family:inherit}
+.ns-activation-card{width:min(100%,480px);padding:clamp(24px,5vw,44px);border-radius:18px;background:#fff;box-shadow:0 20px 65px #21344b1a;display:flex;flex-direction:column;gap:12px}
+.ns-activation-logo{font-size:22px;font-weight:800;letter-spacing:2px;color:#24354a}.ns-activation-logo span{color:#b59869}
+.ns-activation-eyebrow{font-size:11px;letter-spacing:2px;color:#7c8895;font-weight:700;margin-top:12px}
+.ns-activation-card h1{font-size:26px;line-height:1.25;margin:0}.ns-activation-card p{line-height:1.6;margin:0}
+.ns-activation-card form{display:flex;flex-direction:column;gap:10px;margin-top:12px}.ns-activation-card label{font-size:14px;font-weight:600}
+.ns-activation-card input{border:1px solid #cbd4df;border-radius:9px;padding:13px;font:inherit;width:100%;box-sizing:border-box}
+.ns-activation-card form button{border:0;border-radius:9px;padding:14px;font-weight:700;background:#243b5a;color:white;cursor:pointer}
+.ns-activation-card button:disabled{opacity:.55;cursor:not-allowed}.ns-activation-back{border:0;background:transparent;color:#435c80;padding:9px;cursor:pointer;text-decoration:underline}
+.ns-activation-error{color:#9d2b27;font-weight:600}.ns-activation-card small{color:#718091;text-align:center}
