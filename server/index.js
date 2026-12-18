@@ -31,6 +31,15 @@ app.use(cors({
   origin: process.env.CLIENT_ORIGIN || "http://localhost:5173"
 }));
 app.use(express.json({ limit: "20kb" }));
+// Limit automated account-creation attempts without affecting existing login or booking flows.
+app.use("/api/auth/register", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { success: false, message: "Cok fazla kayit denemesi. Lutfen daha sonra tekrar deneyin." }
+}));
+
 app.use("/api/auth/login", rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
