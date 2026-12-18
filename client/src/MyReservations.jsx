@@ -41,6 +41,12 @@ export default function MyReservations({ session, onBack, onSessionExpired }) {
   const [arrivalTimes, setArrivalTimes] = useState({});
   const [checkinBusyId, setCheckinBusyId] = useState(null);
   const [checkinError, setCheckinError] = useState("");
+  const [claimReservationId, setClaimReservationId] = useState("");
+  const [claimCode, setClaimCode] = useState("");
+  const [claimRequested, setClaimRequested] = useState(false);
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimError, setClaimError] = useState("");
+  const [claimNotice, setClaimNotice] = useState("");
   // Tarih dogrudan PostgreSQL DATE alanindan gelir; yerel gun ile kiyasla.
   const today = (() => {
     const now = new Date();
@@ -182,6 +188,116 @@ async function requestCheckin(id) {
   }
 }
 
+  async function claimRequest(event) {
+    event.preventDefault();
+    if (claimBusy) return;
+
+    const reservationId = Number(claimReservationId);
+
+    if (!Number.isSafeInteger(reservationId) || reservationId <= 0) {
+      setClaimError("Geçerli bir rezervasyon numarası gir.");
+      return;
+    }
+
+    setClaimBusy(true);
+    setClaimError("");
+    setClaimNotice("");
+    setClaimRequested(false);
+    setClaimCode("");
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/customer/reservation-claims/request`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ reservationId })
+        }
+      );
+
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Doğrulama kodu gönderilemedi.");
+      }
+
+      setClaimRequested(true);
+      setClaimNotice(
+        "Test e-postası oluşturuldu. Backend terminalindeki " +
+        "Ethereal önizleme bağlantısını açarak kodu görebilirsin."
+      );
+    } catch (err) {
+      setClaimError(err.message || "Sunucuyla bağlantı kurulamadı.");
+    } finally {
+      setClaimBusy(false);
+    }
+  }
+
+  async function claimVerify(event) {
+    event.preventDefault();
+    if (claimBusy || !claimRequested) return;
+
+    const reservationId = Number(claimReservationId);
+    const code = claimCode.trim();
+
+    if (
+      !Number.isSafeInteger(reservationId) ||
+      reservationId <= 0 ||
+      !/^\d{6}$/.test(code)
+    ) {
+      setClaimError("Rezervasyon numarası ve 6 haneli kod gerekli.");
+      return;
+    }
+
+    setClaimBusy(true);
+    setClaimError("");
+    setClaimNotice("");
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/customer/reservation-claims/verify`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ reservationId, code })
+        }
+      );
+
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Kod doğrulanamadı.");
+      }
+
+      setClaimNotice(
+        `#${reservationId} rezervasyonu hesabına eklendi.`
+      );
+      setClaimCode("");
+      setClaimReservationId("");
+      setClaimRequested(false);
+      setReload((value) => value + 1);
+    } catch (err) {
+      setClaimError(err.message || "Sunucuyla bağlantı kurulamadı.");
+    } finally {
+      setClaimBusy(false);
+    }
+  }
   async function cancelReservation(id) {
     if (cancellingId !== null) return;
     setActionError("");
@@ -354,6 +470,7 @@ async function requestCheckin(id) {
         Durum: <strong>
           {{
             requested: "Talep gönderildi",
+            approved: "Talep onaylandı",
             checked_in: "Giriş yapıldı",
             checked_out: "Çıkış tamamlandı"
           }[item.checkinStatus] || item.checkinStatus}

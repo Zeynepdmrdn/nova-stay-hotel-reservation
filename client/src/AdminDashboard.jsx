@@ -549,41 +549,77 @@ async function approveCheckin() {
               {detail.checkedInAt && <p><span>Gerçek giriş</span><strong>{new Date(detail.checkedInAt).toLocaleString("tr-TR")}</strong></p>}
               {detail.checkedOutAt && <p><span>Gerçek çıkış</span><strong>{new Date(detail.checkedOutAt).toLocaleString("tr-TR")}</strong></p>}
             </div>
-            "<div className="admin-detail-actions">
-
-  {detail.status === "confirmed" && detail.checkinStatus === "requested" && (
+            <div className="admin-detail-actions">
+  {detail.status === "pending" && (
     <button
       type="button"
       className="admin-primary"
       disabled={actionLoading}
-      onClick={approveCheckin}
+      onClick={() => changeStatus("confirmed")}
     >
-      Talebi Onayla
+      Rezervasyonu Onayla
     </button>
   )}
 
-  {detail.status === "confirmed" && detail.checkinStatus === "approved" && (
-    <button
-      type="button"
-      className="admin-primary"
-      disabled={actionLoading}
-      onClick={() => updateCheckin("checkin")}
-    >
-      Girişi Onayla
-    </button>
-  )}
-
-  {detail.status === "confirmed" && detail.checkinStatus === "checked_in" && (
-    <button
-      type="button"
-      className="admin-primary"
-      disabled={actionLoading}
-      onClick={() => updateCheckin("checkout")}
-    >
-      Çıkışı Tamamla
-    </button>
+  {detail.status === "confirmed" &&
+    detail.checkinStatus === "requested" && (
+      <button
+        type="button"
+        className="admin-primary"
+        disabled={actionLoading}
+        onClick={approveCheckin}
+      >
+        Talebi Onayla
+      </button>
     )}
-         </div>
+
+  {detail.status === "confirmed" &&
+    detail.checkinStatus === "approved" && (
+      <button
+        type="button"
+        className="admin-primary"
+        disabled={actionLoading}
+        onClick={() => updateCheckin("checkin")}
+      >
+        Girişi Onayla
+      </button>
+    )}
+
+  {detail.status === "confirmed" &&
+    detail.checkinStatus === "checked_in" && (
+      <button
+        type="button"
+        className="admin-primary"
+        disabled={actionLoading}
+        onClick={() => updateCheckin("checkout")}
+      >
+        Çıkışı Tamamla
+      </button>
+    )}
+
+  {detail.status !== "cancelled" &&
+    !["checked_in", "checked_out"].includes(detail.checkinStatus) && (
+      <button
+        type="button"
+        className="admin-outline admin-danger"
+        disabled={actionLoading}
+        onClick={() => changeStatus("cancelled")}
+      >
+        Rezervasyonu İptal Et
+      </button>
+    )}
+
+  {detail.status === "cancelled" && (
+    <button
+      type="button"
+      className="admin-outline admin-danger"
+      disabled={actionLoading}
+      onClick={deleteReservation}
+    >
+      İptal Edilmiş Kaydı Sil
+    </button>
+  )}
+</div>
           </section>}
         </main>
       )}

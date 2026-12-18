@@ -70,7 +70,7 @@ router.post("/reservations", async (req, res) => {
 
   const nights = validateStay(checkIn, checkOut).nights;
   if (quoteExtras(selectedExtras, guestCount, nights, 0) === null) {
-    return res.status(400).json({success:false, message:"Geçersiz ek hizmet seçimi."});
+    return res.status(400).json({success:false, message:"GeÃ§ersiz ek hizmet seÃ§imi."});
   }
 
   let client;
@@ -149,7 +149,7 @@ router.post("/reservations", async (req, res) => {
     });
   } catch (error) {
     if (client) {
-      try { await client.query("ROLLBACK"); } catch (_) { /* bağlantı kapanmış olabilir */ }
+      try { await client.query("ROLLBACK"); } catch (_) { /* baÄŸlantÄ± kapanmÄ±ÅŸ olabilir */ }
     }
     console.error("Customer create reservation error:", error.message);
     if (error.code === "23P01") {
@@ -214,4 +214,71 @@ router.patch("/reservations/:id/cancel", async (req, res) => {
   }
 });
 
+
+router.post("/reservations/:id/checkin", async (req, res) => {
+  const reservationId = Number(req.params.id);
+  const arrivalTime = req.body?.arrivalTime;
+
+  if (
+    !Number.isSafeInteger(reservationId) ||
+    reservationId <= 0 ||
+    reservationId > 2147483647 ||
+    typeof arrivalTime !== "string" ||
+    !/^([01]\d|2[0-3]):[0-5]\d$/.test(arrivalTime)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Gecersiz rezervasyon veya varis saati."
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO reservation_checkins
+         (reservation_id, arrival_time, status)
+       SELECT id, $3::time, 'requested'
+       FROM reservations
+       WHERE id = $1
+         AND user_id = $2
+         AND status = 'confirmed'
+         AND check_out > CURRENT_DATE
+       ON CONFLICT (reservation_id)
+       DO UPDATE SET
+         arrival_time = EXCLUDED.arrival_time,
+         requested_at = NOW()
+       WHERE reservation_checkins.status = 'requested'
+       RETURNING reservation_id, status,
+         to_char(arrival_time, 'HH24:MI') AS arrival_time`,
+      [reservationId, req.auth.userId, arrivalTime]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Rezervasyon uygun degil veya giris tamamlanmis."
+      });
+    }
+
+    try {
+      emitToAdmins("checkin:requested", {
+        reservationId,
+        status: "requested"
+      });
+    } catch (notificationError) {
+      console.error("Check-in notification error:", notificationError.message);
+    }
+
+    return res.json({
+      success: true,
+      message: "Dijital check-in talebiniz alindi.",
+      checkin: result.rows[0]
+    });
+  } catch (error) {
+    console.error("Digital check-in error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Check-in talebi olusturulamadi."
+    });
+  }
+});
 module.exports = router;

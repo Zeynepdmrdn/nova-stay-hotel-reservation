@@ -1,0 +1,42 @@
+/* NOVA STAY · Misafir bilgileri / responsive checkout */
+.ns-guest-checkout { max-width: 1180px; margin: 0 auto; }
+.ns-guest-topline { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.ns-guest-step { color: #8a755c; font-weight: 700; letter-spacing: .12em; font-size: .72rem; }
+.ns-guest-security { color: #315c53; background: #eaf4ee; padding: 7px 12px; font-size: .78rem; font-weight: 600; border-radius: 999px; }
+.ns-guest-checkout h2 { margin-bottom: 8px; }
+.ns-guest-intro { margin-top: 0; color: #66717e; line-height: 1.6; }
+.ns-guest-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, .9fr); gap: 26px; align-items: start; margin-top: 26px; }
+.ns-guest-form { min-width: 0; padding: 26px; background: #fff; border: 1px solid #e8eaf0; border-radius: 18px; box-shadow: 0 8px 26px rgba(15,35,60,.035); }
+.ns-guest-section-heading { display: flex; gap: 13px; align-items: start; margin-bottom: 19px; }
+.ns-guest-section-heading h3 { font-size: 1.05rem; color: #1f3049; margin: 0 0 5px; }
+.ns-guest-section-heading p { margin: 0; color: #68758a; font-size: .85rem; line-height: 1.55; }
+.ns-guest-section-number { flex: 0 0 32px; height: 32px; border-radius: 10px; background: #eff2f7; color: #263b57; display: grid; place-items: center; font-size: .76rem; font-weight: 700; }
+.ns-guest-field-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 15px; }
+.ns-guest-form .form-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.ns-guest-form .form-field label { color: #2e3a4b; font-size: .88rem; font-weight: 650; }
+.ns-guest-form .form-field label span { color: #ad635c; }
+.ns-guest-form .form-field input { width: 100%; box-sizing: border-box; border: 1px solid #d9dfe8; background: #fff; border-radius: 9px; padding: 13px 14px; color: #1f3049; min-height: 47px; font: inherit; }
+.ns-guest-form .form-field input:focus-visible, .ns-guest-choice input:focus-visible { outline: 2px solid #426d96; outline-offset: 2px; }
+.ns-guest-form .form-field input[readonly] { background: #f5f7fa; }
+.ns-guest-divider { height: 1px; background: #e9edf2; margin: 25px 0; }
+.ns-guest-choice { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid #dfe5ed; border-radius: 11px; background: #fbfcfe; cursor: pointer; }
+.ns-guest-choice > input { accent-color: #27466b; margin: 3px 0 0; width: 18px; height: 18px; flex: 0 0 18px; }
+.ns-guest-choice > span { display: flex; flex-direction: column; gap: 5px; }
+.ns-guest-choice strong { color: #27384c; font-size: .9rem; line-height: 1.4; }
+.ns-guest-choice small { color: #697789; font-size: .8rem; line-height: 1.5; }
+.ns-guest-account-note { padding: 16px; background: #eaf3ed; border: 1px solid #d1e5d8; border-radius: 11px; color: #2d5c44; line-height: 1.55; font-size: .88rem; }
+.ns-guest-next { width: 100%; margin-top: 21px; display: flex; justify-content: center; align-items: center; gap: 12px; }
+.ns-guest-summary { min-width: 0; padding: 22px; background: #f7f8fa; border: 1px solid #e4e8ee; border-radius: 17px; position: sticky; top: 18px; }
+.ns-guest-summary-label { color: #8a755c; font-size: .7rem; font-weight: 700; letter-spacing: .12em; margin-bottom: 12px; }
+.ns-guest-summary-img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 11px; margin-bottom: 15px; }
+.ns-guest-summary h3 { margin: 0 0 17px; color: #26374c; font-size: 1.1rem; }
+.ns-guest-summary-row { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid #e5e9ef; font-size: .85rem; }
+.ns-guest-summary-row span, .ns-guest-summary-total span { color: #657185; }
+.ns-guest-summary-row strong, .ns-guest-summary-total strong { color: #243651; text-align: right; }
+.ns-guest-summary-total { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 18px 0 9px; }
+.ns-guest-summary-total strong { font-size: 1.2rem; }
+.ns-guest-summary p { color: #788292; font-size: .78rem; line-height: 1.55; margin: 8px 0 0; }
+.ns-guest-account-next { padding: 12px 0; }
+.ns-guest-account-next p { font-size: .87rem; line-height: 1.5; }
+@media (max-width: 840px) { .ns-guest-layout { grid-template-columns: 1fr; } .ns-guest-summary { position: static; grid-row: 1; } }
+@media (max-width: 560px) { .ns-guest-form, .ns-guest-summary { padding: 18px; } .ns-guest-layout { gap: 15px; } .ns-guest-checkout h2 { font-size: 1.5rem; } }
