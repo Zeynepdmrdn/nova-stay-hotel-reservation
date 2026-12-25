@@ -16,7 +16,8 @@ const { quoteExtras } = require("../lib/bookingExtras");
 router.get("/reservations", async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT b.id, b.check_in, b.check_out, b.total_price, b.status, b.created_at,
+      `SELECT b.id, to_char(b.check_in, 'YYYY-MM-DD') AS check_in,
+              to_char(b.check_out, 'YYYY-MM-DD') AS check_out, b.total_price, b.status, b.created_at,
               r.room_number, rt.name AS room_type,
                COALESCE(re.items, '[]'::jsonb) AS extras,
                COALESCE(re.extras_total, 0) AS extras_total,

@@ -39,7 +39,8 @@ function buildRepricedQuote(booking, checkIn, checkOut) {
 }
 
 const bookingSql = `
-  SELECT b.id, b.room_id, b.check_in, b.check_out, b.total_price, b.status,
+  SELECT b.id, b.room_id, to_char(b.check_in, 'YYYY-MM-DD') AS check_in,
+         to_char(b.check_out, 'YYYY-MM-DD') AS check_out, b.total_price, b.status,
          r.room_type_id, rt.capacity,
          x.items, x.room_total
   FROM reservations b

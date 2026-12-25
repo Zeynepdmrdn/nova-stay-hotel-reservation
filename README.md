@@ -150,3 +150,66 @@ Bu akış production frontend derlemesini, 25 genel kontrolü, 20 güvenlik kont
 Bu sürüm yerel ders demosudur; herkese açık ticari yayına hazır olarak sunulmaz. Gerçek ödeme tahsilatı ve SMS servisi bulunmaz. Gmail SMTP yalnızca izinli test alıcısına gönderir. Kullanıcıya sunulan tutar ve konaklama verileri demo verileridir. Canlı kullanıma geçişte kurumsal e-posta göndericisi, doğrulanmış telefon/e-posta, HTTPS, oturum ve gizlilik politikaları, ödeme altyapısı, kalıcı bildirim kuyruğu, yedekleme ve geri yükleme otomasyonu ve izole ortamda kapsamlı yetkilendirme/eşzamanlılık testleri gereklidir.
 
 Otomatik kontroller ve yerel uygulamalı testler güvenlik konusunda kanıt sağlar, ancak kapsamlı sızma testi veya üretim sertifikası değildir.
+
+<!-- NOVA_STAY_ADYS_DOCS -->
+
+## Örnek kullanıcılar (yerel demo)
+
+Teslim arşivinde gerçek kullanıcı bilgileri veya şifreler bulunmaz. Yeni kurulumda aşağıdaki örnek hesapları kayıt ekranından oluşturarak deneyebilirsiniz. Her hesap için yerel olarak kendi güçlü parolanızı (en az 12 karakter) belirleyin.
+
+| Ad soyad | Örnek e-posta | Rol |
+| --- | --- | --- |
+| Demo Müşteri | demo.customer@example.com | user |
+| Demo Yönetici | demo.admin@example.com | admin |
+
+Kayıt ekranından her iki hesabı da oluşturun. **Yalnızca kendi yerel demo veritabanınızda**, PostgreSQL yöneticisi olarak aşağıdaki sorguyla ikinci hesabın yönetici rolünü atayın. Bu işlem normal kullanıcıya sunulan bir API özelliği değildir.
+
+```sql
+UPDATE users SET role = 'admin'
+WHERE lower(email) = 'demo.admin@example.com';
+```
+
+Müşteri oturumunu otel sitesinden, yönetici oturumunu Yönetim sayfasından açın. Demo hesaplar için gerçek SMTP yerine varsayılan Ethereal test modunu kullanın.
+
+## Jest testleri ve canlı bildirim demosu
+
+```powershell
+npm.cmd --prefix server test
+```
+
+25 Aralık 2026 tarihinde yapılan çalıştırmada dört Jest test paketi ve 34 test başarılı olmuştur: kimlik doğrulama, erişim denetimi, REST durum kodları, sahiplik, girdi doğrulama ve Socket.IO bağlantı güvenliği. Önceki 77 ek otomatik kontrol ayrı bir test akışıdır; kapsama alanları kısmen örtüşür.
+
+Derse özel ek özellik olan Socket.IO için uygulamalı kontrol:
+
+1. Yönetici panelini açın; "Canlı bildirim bağlı" göstergesini bekleyin.
+2. Ayrı tarayıcı oturumunda yeni bir rezervasyon oluşturun.
+3. Yönetici panelinde sayfayı yenilemeden yeni kayıt bildiriminin ve listenin güncellenmesini kontrol edin.
+4. Yönetici panelinde rezervasyon durumunu değiştirerek durum bildirimi ve güncellenen listeyi kontrol edin.
+
+## Ekran görüntüleri
+
+Aşağıdaki beş görüntü, 25 Aralık 2026 tarihinde uygulamanın yerel çalışan sürümünden alınmıştır.
+
+### Ana sayfa
+
+![Otel ana sayfası](docs/screenshots/01-ana-sayfa.webp)
+
+### Etkileşimli 3B oda
+
+![Deluxe odada serbest yürüyüş](docs/screenshots/02-3b-oda.webp)
+
+### Odaya bağlı özel banyo
+
+![Açılabilir banyo kapısı ve banyo içi](docs/screenshots/03-3b-banyo.webp)
+
+### Rezervasyon ve ek hizmetler
+
+![Rezervasyon özeti ve ek hizmet seçimi](docs/screenshots/04-rezervasyon.webp)
+
+### Yönetici girişi
+
+![Rol kontrollü ayrı yönetici giriş ekranı](docs/screenshots/05-yonetici-giris.webp)
+
+## Yapay zekâ kullanım beyanı
+
+Proje geliştirme sürecinde ChatGPT; mimari ve özellik planlaması, kod örnekleri ve güncelleme paketlerinin oluşturulması, arayüz ve 3B oda prototipleri, rezervasyon ve kimlik doğrulama akışları, hata ayıklama, güvenlik kontrolleri, test betikleri ve dokümantasyon için yardımcı araç olarak kullanılmıştır. Geliştirici, önerilen değişikliklerin projeye entegrasyonunu, yerel çalıştırılmasını, PostgreSQL ve API kontrollerini, kullanıcı ve yönetici senaryolarının uygulamalı denemelerini ve Git sürüm yönetimini gerçekleştirmiştir. Yapay zekâ ile üretilen kod parçaları da projede yer almaktadır.
