@@ -1,0 +1,49 @@
+/* NOVA STAY: guest booking claim help. Scoped to nsc-* classes. */
+.nsc-card {
+  margin: 24px 0 26px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid #d7e4dc;
+  border-radius: 20px;
+  background: linear-gradient(120deg, #f6faf7, #fffdf9 70%);
+  color: #193e32;
+  box-shadow: 0 10px 30px rgba(24, 59, 45, .055);
+}
+.nsc-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.nsc-header h2 { margin: 5px 0 8px; font-size: clamp(1.15rem, 1.5vw, 1.38rem); line-height: 1.35; color: #174b38; }
+.nsc-header p { margin: 0; max-width: 660px; line-height: 1.6; color: #57665e; }
+.nsc-eyebrow { font-size: .72rem; font-weight: 750; letter-spacing: .15em; color: #397a65; }
+.nsc-toggle, .nsc-primary {
+  cursor: pointer; border: 1px solid #196049; background: #196049;
+  color: #fff; border-radius: 11px; padding: 12px 17px;
+  font: inherit; font-weight: 650; min-height: 44px;
+}
+.nsc-toggle { flex: 0 0 auto; }
+.nsc-toggle:hover, .nsc-primary:hover { background: #124934; }
+.nsc-toggle:focus-visible, .nsc-primary:focus-visible, .nsc-text-button:focus-visible,
+.nsc-controls input:focus-visible { outline: 3px solid #96cbb3; outline-offset: 2px; }
+.nsc-toggle:disabled, .nsc-primary:disabled { opacity: .65; cursor: wait; }
+.nsc-footnote, .nsc-limited { margin: 12px 0 0; font-size: .89rem; color: #69776f; line-height: 1.55; }
+.nsc-limited { padding: 12px 14px; background: #fff5e6; border-radius: 10px; color: #76522b; }
+.nsc-panel { border-top: 1px solid #dce7df; margin-top: 16px; padding-top: 16px; }
+.nsc-steps { padding-left: 22px; color: #435c50; line-height: 1.65; margin: 0 0 14px; }
+.nsc-steps li { margin-bottom: 4px; }
+.nsc-account { background: #eaf3ed; border-radius: 10px; padding: 12px; margin: 0 0 16px; overflow-wrap: anywhere; }
+.nsc-form label { display: block; margin-bottom: 8px; font-weight: 650; }
+.nsc-controls { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; }
+.nsc-controls input {
+  box-sizing: border-box; min-width: 150px; width: min(250px, 100%);
+  padding: 11px 13px; min-height: 44px; border-radius: 10px;
+  border: 1px solid #b9ccc1; background: white; color: #173b2c; font: inherit;
+}
+.nsc-booking { margin: 0 0 9px; }
+.nsc-text-button { padding: 7px 0; margin-top: 8px; border: 0; background: transparent; color: #166049; text-decoration: underline; cursor: pointer; font: inherit; }
+.nsc-tip { font-size: .84rem; line-height: 1.5; color: #6a756c; margin: 12px 0 0; }
+.nsc-error, .nsc-message { padding: 12px 14px; border-radius: 10px; line-height: 1.5; margin: 12px 0 0; }
+.nsc-error { background: #fdf0ed; color: #952d26; border: 1px solid #f0d4d0; }
+.nsc-message { background: #e7f3ea; color: #1b653e; border: 1px solid #c9e3d0; }
+@media (max-width: 720px) {
+  .nsc-header { flex-direction: column; align-items: stretch; }
+  .nsc-toggle { align-self: stretch; }
+  .nsc-controls { flex-direction: column; }
+  .nsc-controls input, .nsc-primary { width: 100%; }
+}

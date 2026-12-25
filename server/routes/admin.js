@@ -4,6 +4,7 @@ const pool = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const requireRole = require("../middleware/requireRole");
 const { emitToAdmins } = require("../realtime");
+const { notifyReservation } = require("../services/reservationNotices");
 
 const router = express.Router();
 
@@ -323,6 +324,7 @@ router.patch("/reservations/:id/status", async (req, res) => {
     committed = true;
 
     if (current !== nextStatus) {
+      notifyReservation(id, nextStatus);
       try {
         emitToAdmins("reservation:updated", {
           reservationId: id,
@@ -459,6 +461,7 @@ router.patch("/reservations/:id/checkin", async (req, res) => {
       });
     }
 
+    notifyReservation(id, next);
     try {
       emitToAdmins("checkin:updated", {
         reservationId: id,
@@ -520,6 +523,7 @@ router.patch("/reservations/:id/checkin/approve", async (req, res) => {
       });
     }
 
+    notifyReservation(id, "approved");
     try {
       emitToAdmins("checkin:updated", {
         reservationId: id,

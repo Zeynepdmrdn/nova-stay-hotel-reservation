@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import GuestReservationClaim from "./GuestReservationClaim";
 import "./MyReservations.css";
 import "./ReservationManagement49.css";
 
@@ -380,6 +381,7 @@ async function requestCheckin(id) {
         {checkinError && <p className="ns-my-error" role="alert">{checkinError}</p>}
         {notice && <p className="ns-my-notice" role="status">{notice}</p>}
         {dateNotice && <p className="ns-my-notice" role="status">{dateNotice}</p>}
+        <GuestReservationClaim session={session} onSessionExpired={onSessionExpired} onClaimed={() => setReload((x) => x + 1)} />
         {!loading && !error && reservations.length === 0 && (
           <section className="ns-my-empty">
             <div className="ns-my-empty-icon">✦</div>
@@ -516,6 +518,14 @@ async function requestCheckin(id) {
       </div>
     )}
 
+  {item.status === "confirmed" && (!item.checkinStatus || item.checkinStatus === "requested") && dateKey(item.checkOut) <= today && (
+    <p>Çıkış tarihi geldiği veya geçtiği için yeni dijital check-in talebi oluşturulamaz.</p>
+  )}
+
+  {item.status === "confirmed" && item.checkinStatus === "approved" && (
+    <p>Talebin onaylandı. Otele giriş işlemini resepsiyon tamamlayacaktır.</p>
+  )}
+
   {item.status === "pending" && (
     <p>Check-in talebi için rezervasyonun onaylanması gerekiyor.</p>
   )}
@@ -526,8 +536,8 @@ async function requestCheckin(id) {
 </section>
 
                       <section className="ns-manage-danger" aria-label="Kritik işlemler">
-                        <h3>Danger Zone · Kritik İşlemler</h3>
-                        <p>Rezervasyon iptali geri alınamaz. İptal etmeden önce bilgilerini kontrol et.</p>
+                        <h3>İptal işlemleri</h3>
+                        <p>{canCancel ? "Rezervasyon iptali geri alınamaz. İptal etmeden önce bilgilerini kontrol et." : "Bu rezervasyon şu anda iptal edilemez."}</p>
                       {canCancel && (
                         <div className="ns-my-cancel-actions">
                           {confirmCancelId !== item.id ? (

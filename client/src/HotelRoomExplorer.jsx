@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import "./HotelRoomExplorer.css";
-import RoomWalk3D from "./RoomWalk3D";
-import RoomWalkOther3D from "./RoomWalkOther3D";
+const RoomWalk3D = lazy(() => import("./RoomWalk3D"));
+const RoomWalkOther3D = lazy(() => import("./RoomWalkOther3D"));
 import BookingExtras from "./BookingExtras.jsx";
 import { quoteReservation } from "./bookingExtras";
 
@@ -37,6 +37,8 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState(null);
   const [selectedExtras, setSelectedExtras] = useState([]);
+  const [accountAfterBooking, setAccountAfterBooking] = useState(false);
+  const [detailsConfirmed, setDetailsConfirmed] = useState(false);
   const controller = useRef(null);
   const activeRoom = rooms[activeIndex];
   const nights = daysBetween(checkIn, checkOut);
@@ -54,8 +56,16 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
     event.preventDefault();
     if (!activeRoom || busy) return;
     setError("");
-    if (fullName.trim().length < 2 || fullName.trim().length > 100 || !email.trim()) {
-      setError("Lütfen geçerli ad soyad ve e-posta bilgileri girin.");
+    if (fullName.trim().length < 2 || fullName.trim().length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || !phone.trim()) {
+      setError("Lütfen geçerli ad soyad, e-posta ve telefon bilgileri girin.");
+      return;
+    }
+    if (!detailsConfirmed) {
+      setError("Rezervasyon bilgilerinizi kontrol ettiğinizi onaylayın.");
+      return;
+    }
+    if (!quote.valid) {
+      setError("Tarih veya ek hizmet seçiminiz geçersiz. Lütfen tekrar kontrol edin.");
       return;
     }
     controller.current?.abort();
@@ -75,7 +85,8 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
           checkIn,
           checkOut,
           guests: Number(guests),
-          selectedExtras
+          selectedExtras,
+          accountAfterBooking
         })
       });
       const data = await response.json();
@@ -123,7 +134,7 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
           <div className="nrx-heading">
             <div className="nrx-eyebrow">SANA ÖZEL SEÇENEKLER · {checkIn} — {checkOut} · {guests} MİSAFİR</div>
             <h2>Size Uygun Odaları Keşfedin</h2>
-            <p>Yalnızca seçtiğiniz tarihlerde uygun olan odalar burada. Kapıya dokunarak odanın içine göz atabilirsiniz.</p>
+            <p>Seçtiğiniz tarihlerdeki odaları inceleyin. 3D turda yatak odasından özel banyo kapısını açıp banyoya yürüyebilirsiniz.</p>
           </div>
           <div className="nrx-explore-grid">
             <section className="nrx-hall" aria-label="Uygun odaların kapıları">
@@ -170,7 +181,7 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
               <p className="nrx-description">{activeRoom.description || "Odanızı seçmeden önce kapasite ve fiyat bilgilerini inceleyebilirsiniz."}</p>
               <div className="nrx-highlights"><span>✓ Güncel müsaitlik</span><span>✓ Gerçek fiyat</span><span>✓ Güvenli rezervasyon</span></div>
               <div className="nrx-summary"><span>{nights} gece · {guests} misafir</span><strong>Toplam {money(Number(activeRoom.price) * nights)} TL</strong></div>
-              {canTour(activeRoom) && <button className="nrx-cta" type="button" onClick={() => { setError(""); setPage("tour"); }}>✦ Odaya Gir · 3B Gezi <span aria-hidden="true">→</span></button>}
+              {canTour(activeRoom) && <button className="nrx-cta" type="button" onClick={() => { setError(""); setPage("tour"); }}>Odayı ve banyoyu 3D gezin <span aria-hidden="true">→</span></button>}
               <button className={canTour(activeRoom) ? "nrx-secondary" : "nrx-cta"} type="button" onClick={() => { setError(""); setPage("checkout"); }}>Bu Odayı Seç <span aria-hidden="true">→</span></button>
               {rooms.length > 1 && <button className="nrx-secondary" type="button" onClick={() => inspectRoom((activeIndex + 1) % rooms.length)}>Başka Uygun Oda Tipine Göz At</button>}
               <button className="nrx-backlink" type="button" onClick={onBack}>← Tarihleri değiştirmek için resepsiyona dön</button>
@@ -179,9 +190,13 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
         </>
       )}
 
-      {page === "tour" && (roomTourKind(activeRoom) === "deluxe"
-        ? <RoomWalk3D room={activeRoom} onBack={() => setPage("explore")} onChoose={() => { setError(""); setPage("checkout"); }} />
-        : <RoomWalkOther3D room={activeRoom} variant={roomTourKind(activeRoom)} onBack={() => setPage("explore")} onChoose={() => { setError(""); setPage("checkout"); }} />)}
+      {page === "tour" && (
+        <Suspense fallback={<div className="nrx-empty" role="status">3D oda ve banyo deneyimi yükleniyor…</div>}>
+          {roomTourKind(activeRoom) === "deluxe"
+            ? <RoomWalk3D room={activeRoom} onBack={() => setPage("explore")} onChoose={() => { setError(""); setPage("checkout"); }} />
+            : <RoomWalkOther3D room={activeRoom} variant={roomTourKind(activeRoom)} onBack={() => setPage("explore")} onChoose={() => { setError(""); setPage("checkout"); }} />}
+        </Suspense>
+      )}
 
       {page === "checkout" && (
         <div className="nrx-checkout-layout">
@@ -200,7 +215,15 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
             <form onSubmit={reserveRoom} className="nrx-checkout-form">
               <label>Ad Soyad<input autoComplete="name" type="text" minLength={2} maxLength={100} required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Adınız ve soyadınız" /></label>
               <label>E-posta Adresi<input autoComplete="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ornek@email.com" /></label>
-              <label>Telefon (isteğe bağlı)<input autoComplete="tel" type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05XX XXX XX XX" /></label>
+              <label>Telefon<input autoComplete="tel" type="tel" maxLength={30} required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05XX XXX XX XX" /></label>
+              <label className="nrx-account-option" style={{display:"flex",alignItems:"flex-start",gap:"10px",margin:"14px 0"}}>
+                <input type="checkbox" checked={accountAfterBooking} onChange={e=>setAccountAfterBooking(e.target.checked)} style={{width:18,height:18,marginTop:2,flexShrink:0}} />
+                <span>Rezervasyondan sonra ücretsiz hesap oluşturmak istiyorum. <small style={{display:"block",fontWeight:400}}>Hesap oluşturmak isteğe bağlıdır; doğrulama bağlantısı rezervasyon e-posta adresin üzerinden iletilir.</small></span>
+              </label>
+              <label className="nrx-account-option" style={{display:"flex",alignItems:"flex-start",gap:"10px",margin:"14px 0"}}>
+                <input type="checkbox" required checked={detailsConfirmed} onChange={e=>setDetailsConfirmed(e.target.checked)} style={{width:18,height:18,marginTop:2,flexShrink:0}} />
+                <span>İletişim ve konaklama bilgilerimin doğru olduğunu onaylıyorum. <small style={{display:"block",fontWeight:400}}>Bu onay pazarlama izni değildir.</small></span>
+              </label>
               <div className="nrx-form-notice">Ödeme alınmaz. Rezervasyonunuz oluşturulduğunda <strong>onay bekliyor</strong> durumunda kaydedilir.</div>
               {error && <p className="nrx-error" role="alert">{error}</p>}
               <button className="nrx-cta" type="submit" disabled={busy}>{busy ? "Rezervasyon oluşturuluyor…" : "Rezervasyon Talebini Gönder →"}</button>
@@ -216,6 +239,7 @@ export default function HotelRoomExplorer({ selection, apiUrl, onBack, onBooked 
           <h2>Rezervasyon talebiniz alındı.</h2>
           <p>Odamız için talebiniz oluşturuldu. Rezervasyonunuz henüz onaylanmadı.</p>
           <div className="nrx-success-ticket"><span>Rezervasyon No: <strong>#{receipt.id}</strong></span><span>{receipt.roomName} · Oda {receipt.roomNumber}</span><span>{checkIn} — {checkOut}</span><strong>{money(receipt.price)} TL</strong><em>Durum: Onay bekliyor</em></div>
+          {accountAfterBooking && <p>Üyelik isteğiniz kaydedildi. Hesap etkinleştirme bağlantısı için e-posta kutunuzu kontrol edin. Demo modunda bağlantı test e-postasında bulunur.</p>}
         </div>
       )}
     </div>

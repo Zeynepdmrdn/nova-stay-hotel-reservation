@@ -1,0 +1,6 @@
+
+/* NOVA STAY | shared in-scene bathroom door controls */
+.nrw-bathroom-control {position:absolute;right:16px;bottom:98px;z-index:5;border:1px solid rgba(255,255,255,.7);border-radius:10px;background:#172b40ed;color:white;padding:12px 16px;font-weight:650;cursor:pointer;box-shadow:0 4px 20px #0003;max-width:200px;}
+.nrw-bathroom-control:hover,.nrw-bathroom-control:focus-visible {background:#264966;outline:2px solid #f8d49b;outline-offset:2px;}
+.nrw-bathroom-feedback {position:absolute;right:16px;bottom:157px;z-index:5;background:#fffaf0;color:#192c3b;padding:9px 12px;border-radius:9px;max-width:min(75%,320px);font-size:13px;}
+@media (max-width:680px){.nrw-bathroom-control{right:8px;bottom:115px;padding:10px;font-size:12px;max-width:144px}.nrw-bathroom-feedback{right:8px;bottom:166px;max-width:210px;font-size:12px}}

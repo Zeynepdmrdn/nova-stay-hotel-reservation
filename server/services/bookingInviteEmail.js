@@ -1,7 +1,7 @@
 
 "use strict";
 
-const nodemailer = require("nodemailer");
+const { deliverMail, getMailMode } = require("./mailDelivery");
 const jwt = require("jsonwebtoken");
 const express = require("express");
 const pool = require("../db");
@@ -82,23 +82,7 @@ async function sendBookingInvitation({
     `http://localhost:${process.env.PORT || 3001}` +
     `/guest-reservation/${encodeURIComponent(token)}`;
 
-  const testAccount = await nodemailer.createTestAccount();
-
-  const transporter = nodemailer.createTransport({
-    host: testAccount.smtp.host,
-    port: testAccount.smtp.port,
-    secure: testAccount.smtp.secure,
-    auth: {
-      user: testAccount.user,
-      pass: testAccount.pass
-    },
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000
-  });
-
-  const info = await transporter.sendMail({
-    from: '"NOVA STAY Test" <noreply@novastay.example>',
+  await deliverMail({
     to: email.trim(),
     subject: `NOVA STAY | Rezervasyon #${reservationId}`,
     text: [
@@ -114,7 +98,7 @@ async function sendBookingInvitation({
       "Bu bağlantı 24 saat geçerlidir.",
       "Bağlantıyı başkalarıyla paylaşmayın.",
       "",
-      "Bu mesaj Ethereal test ortamında oluşturulmuştur."
+      getMailMode() === "ethereal" ? "Bu mesaj test ortamında oluşturulmuştur." : "Rezervasyon talebiniz otel onayı bekliyor."
     ].join("\n"),
     html: `
       <div style="font-family:Arial,sans-serif;max-width:540px;
@@ -140,16 +124,11 @@ async function sendBookingInvitation({
           Bağlantı 24 saat geçerlidir ve paylaşılmamalıdır.
         </p>
         <p style="font-size:12px;color:#65748a">
-          Ethereal test e-postası — gerçek adrese teslim edilmez.
+          ${getMailMode() === "ethereal" ? "Test e-postası — gerçek adrese teslim edilmez." : "Rezervasyon talebiniz otel onayı bekliyor."}
         </p>
       </div>
     `
-  });
-
-  console.log(
-    `[NOVA STAY] #${reservationId} otomatik e-posta:`,
-    nodemailer.getTestMessageUrl(info)
-  );
+  }, { label: `#${reservationId} rezervasyon belgesi` });
 }
 
 // Bağlantı üzerinden salt okunur rezervasyon görüntüleme.

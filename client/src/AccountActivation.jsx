@@ -81,7 +81,7 @@ export default function AccountActivation({ token, onActivated, onBack }) {
         )}
         {error && <p className="ns-activation-error" role="alert">{error}</p>}
         <button type="button" className="ns-activation-back" onClick={onBack}>Ana sayfaya dön</button>
-        <small>Bu ekran şu anda yalnızca yerel Ethereal testi içindir.</small>
+        <small>Etkinleştirme bağlantınızı ve hesabınızın şifresini kimseyle paylaşmayın.</small>
       </section>
     </main>
   );

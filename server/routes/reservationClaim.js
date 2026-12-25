@@ -3,7 +3,7 @@
 
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
-const nodemailer = require("nodemailer");
+const { deliverMail, getMailMode } = require("../services/mailDelivery");
 const {
   createHmac,
   randomInt,
@@ -227,50 +227,22 @@ router.post("/reservation-claims/request", async (req, res) => {
       [reservationId, userId, hash]
     );
 
-    // Test e-postası Ethereal'a gider.
-    // Gerçek Gmail adresine teslim edilmez.
-    const testAccount =
-      await nodemailer.createTestAccount();
-
-    const transporter =
-      nodemailer.createTransport({
-        host: testAccount.smtp.host,
-        port: testAccount.smtp.port,
-        secure: testAccount.smtp.secure,
-        auth: {
-          user: testAccount.user,
-          pass: testAccount.pass
-        },
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000
-      });
-
-    const info = await transporter.sendMail({
-      from: '"NOVA STAY Test" <noreply@novastay.example>',
+    const deliveryMode = await deliverMail({
       to: booking.guest_email,
-      subject:
-        `NOVA STAY - #${reservationId} doğrulaması (TEST)`,
-      text:
-        `Rezervasyon #${reservationId} için ` +
-        `doğrulama kodunuz: ${code}\n` +
-        `Kod 10 dakika geçerlidir.\n` +
-        `Bu bir test e-postasıdır.`
-    });
+      subject: `NOVA STAY | #${reservationId} doğrulama kodunuz`,
+      text: `Rezervasyon #${reservationId} için doğrulama kodunuz: ${code}\n\nKod 10 dakika geçerlidir. Kodu kimseyle paylaşmayın.` +
+        (getMailMode() === "ethereal" ? "\nBu bir test e-postasıdır." : "")
+    }, { label: `#${reservationId} dogrulama` });
 
     await client.query("COMMIT");
     inTransaction = false;
 
-    console.log(
-      `[NOVA STAY TEST] #${reservationId} önizleme: ` +
-        nodemailer.getTestMessageUrl(info)
-    );
-
     return res.status(200).json({
       success: true,
-      message:
-        "Test e-postası oluşturuldu. " +
-        "Önizleme bağlantısı backend terminalinde."
+      deliveryMode,
+      message: deliveryMode === "smtp"
+        ? "Doğrulama e-postası gönderim sunucusuna iletildi."
+        : "Test e-postası oluşturuldu. Önizleme bağlantısı backend terminalinde."
     });
   } catch (err) {
     if (inTransaction) {
@@ -278,8 +250,7 @@ router.post("/reservation-claims/request", async (req, res) => {
     }
 
     console.error(
-      "Reservation claim request error:",
-      err.message
+      "Reservation claim request error (database or mail)."
     );
 
     return res.status(500).json({

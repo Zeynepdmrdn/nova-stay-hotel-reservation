@@ -80,7 +80,6 @@ function App() {
   const [submitting, setSubmitting] = useState(false);
   const [bookingStatus, setBookingStatus] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("hotel");
   const [selectedExtras, setSelectedExtras] = useState([]);
 
   const todayDate = new Date();
@@ -156,7 +155,6 @@ function App() {
     setSelectedRoom(null);
     setBookingStatus(null);
     setCheckoutOpen(false);
-    setPaymentMethod("hotel");
     setSelectedExtras([]);
     setMessage("");
   }
@@ -231,7 +229,6 @@ function App() {
     setSelectedRoom(room);
     setBookingStatus(null);
     setCheckoutOpen(false);
-    setPaymentMethod("hotel");
     setSelectedExtras([]);
     setMessage("");
   }
@@ -673,7 +670,7 @@ function App() {
                         onChange={(e) => setAccountAfterBooking(e.target.checked)} />
                       <span>
                         <strong>Rezervasyondan sonra ücretsiz hesap oluşturmak istiyorum.</strong>
-                        <small>Rezervasyon tamamlanınca kayıt ekranına geçebilirsiniz. Üyelik şu anda otomatik oluşturulmaz.</small>
+                        <small>Hesap etkinleştirme bağlantısı rezervasyon e-posta adresin üzerinden iletilir; üyeliğin doğrulama sonrasında tamamlanır.</small>
                       </span>
                     </label>
                   )}
@@ -758,44 +755,20 @@ function App() {
                 </div>
 
                 <div className="checkout-card">
-                  <h3>Ödeme Tercihi</h3>
+                  <h3>Ödeme Bilgisi</h3>
                   <p className="checkout-subtitle">
-                    Bu aşama bir eğitim projesi demosudur. Gerçek ödeme alınmaz.
+                    Bu sürüm yalnızca rezervasyon talebi oluşturur. Online ödeme kabul edilmez.
                   </p>
 
                   <form className="checkout-payment-form" onSubmit={createReservation}>
-                    <label className={`checkout-option ${paymentMethod === "hotel" ? "is-selected" : ""}`}>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="hotel"
-                        checked={paymentMethod === "hotel"}
-                        disabled={bookingStatus?.type === "success"}
-                        onChange={() => setPaymentMethod("hotel")}
-                      />
+                    <div className="checkout-option is-selected">
                       <span>
-                        <strong>Otelde Öde</strong>
-                        <small>Rezervasyonu oluştur, ödemeyi otelde yap.</small>
+                        <strong>Ödeme otelde yapılır</strong>
+                        <small>Bu ekranda kart bilgisi istenmez ve ücret tahsil edilmez.</small>
                       </span>
-                    </label>
-                    <label className={`checkout-option ${paymentMethod === "demo" ? "is-selected" : ""}`}>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="demo"
-                        checked={paymentMethod === "demo"}
-                        disabled={bookingStatus?.type === "success"}
-                        onChange={() => setPaymentMethod("demo")}
-                      />
-                      <span>
-                        <strong>Online Ödeme (Demo)</strong>
-                        <small>Kart bilgisi alınmaz, para çekilmez.</small>
-                      </span>
-                    </label>
-
+                    </div>
                     <p className="checkout-disclaimer">
-                      Ödeme tercihi şimdilik yalnızca arayüzde gösterilir;
-                      veritabanına kaydedilmez. Online ödeme gerçek bir işlem değildir.
+                      Rezervasyon onay bekliyor durumunda kaydedilir. Gerçek bir otel için ödeme ve iptal koşulları yayına çıkmadan önce ayrıca tanımlanmalıdır.
                     </p>
 
                     {bookingStatus?.type !== "success" && (
@@ -819,7 +792,7 @@ function App() {
                   )}
                   {bookingStatus?.type === "success" && !customerSession && accountAfterBooking && (
                     <div className="ns-guest-account-next">
-                      <p>Rezervasyonunuz olusturuldu. Test e-postanizdaki hesap etkinlestirme baglantisini acin. Mevcut sifrenizle giris yapabilir veya yeni sifre belirleyebilirsiniz.</p>
+                      <p>Rezervasyonunuz oluşturuldu. Hesap etkinleştirme bağlantısı için e-posta kutunuzu kontrol edin. Demo modunda bağlantı test e-postasında bulunur. Mevcut hesabınız varsa şifrenizle devam edin.</p>
                     </div>
                   )}
                   {bookingStatus?.type === "success" && customerSession && (

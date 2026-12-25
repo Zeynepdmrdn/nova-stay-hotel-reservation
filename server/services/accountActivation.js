@@ -3,7 +3,7 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const nodemailer = require("nodemailer");
+const { deliverMail, getMailMode } = require("./mailDelivery");
 const { randomBytes, createHash } = require("node:crypto");
 const { rateLimit } = require("express-rate-limit");
 const pool = require("../db");
@@ -35,17 +35,13 @@ async function sendActivationEmail({ reservationId, email, guestName }) {
      RETURNING id`, [reservationId, tokenHash, normalize(email)]);
   if (!updated.rowCount) return;
 
-  const testAccount = await nodemailer.createTestAccount();
-  const transporter = nodemailer.createTransport({ host: testAccount.smtp.host, port: testAccount.smtp.port,
-    secure: testAccount.smtp.secure, auth: { user: testAccount.user, pass: testAccount.pass },
-    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  // Mail transport is selected by the shared delivery service.
   const url = `http://localhost:5173/?activate=${encodeURIComponent(rawToken)}`;
-  const info = await transporter.sendMail({
-    from: '"NOVA STAY Test" <noreply@novastay.example>', to: normalize(email),
+  await deliverMail({
+    to: normalize(email),
     subject: `NOVA STAY · #${reservationId} hesabınızı etkinleştirin`,
-    text: `Merhaba ${guestName || "Misafirimiz"},\n\nRezervasyon #${reservationId} kaydedildi.\nHesabınızı etkinleştirmek ya da mevcut hesabınıza rezervasyonu eklemek için bu bağlantıyı açın:\n${url}\n\nBağlantı 24 saat geçerlidir. Üyelik ve hesap bağlama için şifre doğrulaması yapılır.\n\nBu e-posta yalnızca Ethereal test ortamındadır.`,
-  });
-  console.log(`[NOVA STAY] #${reservationId} hesap etkinleştirme e-postası: ${nodemailer.getTestMessageUrl(info)}`);
+    text: `Merhaba ${guestName || "Misafirimiz"},\n\nRezervasyon #${reservationId} kaydedildi.\nHesabınızı etkinleştirmek ya da mevcut hesabınıza rezervasyonu eklemek için bu bağlantıyı açın:\n${url}\n\nBağlantı 24 saat geçerlidir. Üyelik ve hesap bağlama için şifre doğrulaması yapılır.${getMailMode() === "ethereal" ? "\n\nBu e-posta yalnızca test ortamındadır." : ""}`,
+  }, { label: `#${reservationId} hesap etkinlestirme` });
 }
 
 async function lookupInvitation(client, rawToken, forUpdate = false) {

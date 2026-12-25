@@ -4,6 +4,7 @@ const express = require("express");
 const pool = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { emitToAdmins } = require("../realtime");
+const { notifyReservation } = require("../services/reservationNotices");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -130,6 +131,7 @@ router.post("/reservations", async (req, res) => {
     await client.query("COMMIT");
 
     const reservationId = booking.rows[0].id;
+    notifyReservation(reservationId, "pending");
     try {
       emitToAdmins("reservation:created", { reservationId, status: "pending" });
     } catch (notificationError) {
@@ -184,6 +186,7 @@ router.patch("/reservations/:id/cancel", async (req, res) => {
     );
 
     if (updated.rowCount === 1) {
+      notifyReservation(reservationId, "cancelled");
       try {
         emitToAdmins("reservation:updated", { reservationId, status: "cancelled" });
       } catch (notificationError) {

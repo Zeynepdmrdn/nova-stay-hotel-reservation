@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { createEnsuiteBathroom } from "./EnsuiteBathroom3D";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import "./RoomWalk3D.css";
+import "./EnsuiteBathroomControls.css";
 
 /*
  * NOVA STAY 45 — Suite foundation (Standard unchanged).
@@ -92,7 +94,7 @@ function makeRoom(spec, kind) {
   box(W, .21, D, ivory, 0, -.13, 0);
   box(.18, H, D, plaster, -side, H / 2, 0);
   box(.18, H, D, plaster, side, H / 2, 0);
-  box(W, H, .18, plaster, 0, H / 2, D / 2);
+  // The bathroom module owns the rear wall and hinged walk-through door.
 
   // Real window/door frame geometry, glass and exterior balcony depth.
   const windowW = kind === "suite" ? 4.9 : 3.55;
@@ -396,7 +398,9 @@ function makeRoom(spec, kind) {
   return {group,floor,assets,fallback,collisionBarriers};
 }
 
-function canStand(x,z,spec){
+function canStand(x,z,spec,ensuite){
+  const annexResult = ensuite?.isBathroomPosition(x,z,BODY_RADIUS);
+  if (annexResult !== null && annexResult !== undefined) return annexResult;
   const {width: W,depth: D,barriers} = spec;
   if(Math.abs(x)>W/2-.20-BODY_RADIUS || Math.abs(z)>D/2-.20-BODY_RADIUS) return false;
   return !barriers.some(([x0,x1,z0,z1])=>{
@@ -457,6 +461,8 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
   const [metres,setMetres]=useState(0);
   const [loaded,setLoaded]=useState(0);
   const [positionName,setPositionName]=useState("Giriş");
+  const [doorOpen,setDoorOpen]=useState(false);
+  const [doorMessage,setDoorMessage]=useState("");
   useEffect(()=>{
     const root=rootRef.current;
     if(!root)return undefined;
@@ -472,7 +478,9 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
       renderer.shadowMap.enabled=true;
       renderer.shadowMap.type=THREE.PCFSoftShadowMap;
       scene=new THREE.Scene();scene.background=new THREE.Color(0xe3d9cd);
-      created=makeRoom(spec,kind);scene.add(created.group);
+      created=makeRoom(spec,kind);
+      const ensuite=createEnsuiteBathroom({roomGroup:created.group,rearZ:spec.depth/2,ceiling:spec.ceiling,roomWidth:spec.width,doorX:kind==="suite"?1.35:1.1,style:kind});
+      scene.add(created.group);
       const collisionSpec={...spec,barriers:created.collisionBarriers};
       pmrem=new THREE.PMREMGenerator(renderer);
       environment=new RoomEnvironment();
@@ -500,8 +508,8 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         if(norm<.001)return 0;
         const px=camera.position.x,pz=camera.position.z;
         const newX=px+dx/norm*step,newZ=pz+dz/norm*step;
-        if(canStand(newX,pz,collisionSpec))camera.position.x=newX;
-        if(canStand(camera.position.x,newZ,collisionSpec))camera.position.z=newZ;
+        if(canStand(newX,pz,collisionSpec,ensuite))camera.position.x=newX;
+        if(canStand(camera.position.x,newZ,collisionSpec,ensuite))camera.position.z=newZ;
         const distance=Math.hypot(camera.position.x-px,camera.position.z-pz);
         total+=distance;
         return distance;
@@ -536,8 +544,14 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         if(rect.width<1||rect.height<1)return;
         const pos=new THREE.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
         const ray=new THREE.Raycaster();ray.setFromCamera(pos,camera);
-        const hit=ray.intersectObject(created.floor,false)[0];
-        if(hit&&canStand(hit.point.x,hit.point.z,collisionSpec))target={x:hit.point.x,z:hit.point.z};
+        const doorHit=ray.intersectObjects([ensuite.door,ensuite.knob,ensuite.knobBack],false)[0];
+        if(doorHit){
+          if(ensuite.toggle(camera.position)){setDoorOpen(ensuite.isOpen());setDoorMessage("");}
+          else setDoorMessage("Banyo kapısına yaklaşın; banyodan çıkmadan kapatamazsınız.");
+          return;
+        }
+        const hit=ray.intersectObjects([created.floor,ensuite.floor],false)[0];
+        if(hit&&canStand(hit.point.x,hit.point.z,collisionSpec,ensuite))target={x:hit.point.x,z:hit.point.z};
       };
       const wheel=e=>{e.preventDefault();target=null;move(Math.sign(e.deltaY)*-1,0,Math.min(.48,Math.max(.14,Math.abs(e.deltaY)*.0024)));};
       const keyDown=e=>{
@@ -545,6 +559,12 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         const active=document.activeElement;
         if(active?.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(active?.tagName))return;
         const key=e.key.toLowerCase();
+        if(key==="f"){
+          e.preventDefault();
+          if(ensuite.toggle(camera.position)){setDoorOpen(ensuite.isOpen());setDoorMessage("");}
+          else setDoorMessage("Banyo kapısına yaklaşın; banyodan çıkmadan kapatamazsınız.");
+          return;
+        }
         if(["w","s","a","d","arrowup","arrowdown","arrowleft","arrowright","q","e"].includes(key)){
           e.preventDefault();target=null;keys.add(key);
         }
@@ -578,6 +598,7 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
       const draw=(now)=>{
         frame=requestAnimationFrame(draw);
         const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));lastFrame=now;
+        ensuite.update(dt);
         const forward=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0);
         const side=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);
         let f=forward,s=side;
@@ -597,8 +618,8 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
           else{
             const x=camera.position.x,z=camera.position.z,step=Math.min(SPEED*dt,len);
             const xx=x+dx/len*step,zz=z+dz/len*step;
-            if(canStand(xx,z,collisionSpec))camera.position.x=xx;
-            if(canStand(camera.position.x,zz,collisionSpec))camera.position.z=zz;
+            if(canStand(xx,z,collisionSpec,ensuite))camera.position.x=xx;
+            if(canStand(camera.position.x,zz,collisionSpec,ensuite))camera.position.z=zz;
             const gained=Math.hypot(camera.position.x-x,camera.position.z-z);
             total+=gained;
             if(gained<.0005)target=null;
@@ -610,14 +631,17 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         orient();
         if(now-lastHud>250){
           lastHud=now;setMetres(Math.floor(total*10)/10);
-          setPositionName(kind==="suite" ? (camera.position.z>-.4?"Oturma alanı":"Yatak odası") :
+          setPositionName(ensuite.isInside(camera.position)?"Özel banyo":kind==="suite" ? (camera.position.z>-.4?"Oturma alanı":"Yatak odası") :
             (camera.position.z>2.3?"Giriş":camera.position.z<-2?"Pencere önü":"Yatak ve oturma alanı"));
         }
         renderer.render(scene,camera);
       };
       orient();draw(performance.now());
-      engineRef.current={press,reset:()=>{
-        camera.position.set(spec.start[0],EYE_HEIGHT,spec.start[1]);
+      engineRef.current={press,toggleBathroomDoor:()=>{
+        if(ensuite.toggle(camera.position)){setDoorOpen(ensuite.isOpen());setDoorMessage("");}
+        else setDoorMessage("Banyo kapısına yaklaşın; banyodan çıkmadan kapatamazsınız.");
+      },reset:()=>{
+        camera.position.set(spec.start[0],EYE_HEIGHT,spec.start[1]);ensuite.reset();setDoorOpen(false);setDoorMessage("");
         yaw=0;pitch=-.04;target=null;walkF=0;walkS=0;keys.clear();held.clear();orient();
       }};
       setLoading(false);
@@ -662,7 +686,7 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         <div>
           <span className="nrw-eyebrow">NOVA STAY · {spec.name} · SERBEST GEZİ</span>
           <h2>{spec.title} İçinde Gezin.</h2>
-          <p>{spec.tagline} W/A/S/D ile yürü, fareyle etrafına bak. Tekerlek fotoğrafı büyütmez; fiziksel olarak ilerletir.</p>
+          <p>{spec.tagline} W/A/S/D ile yürü, fareyle etrafına bak. Giriş tarafındaki banyo kapısına yaklaşın; F tuşuyla veya kapıya tıklayarak açın. Tekerlek fotoğrafı büyütmez; fiziksel olarak ilerletir.</p>
         </div>
         <button type="button" className="nrw-quit" onClick={onBack}>← Oda kapılarına dön</button>
       </div>
@@ -670,7 +694,7 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
         <div ref={rootRef} className="nrw-canvas" tabIndex={-1}/>
         {loading&&!error&&<div className="nrw-loading">{spec.title} ve 3B mobilyalar yükleniyor…</div>}
         {error&&<div className="nrw-error" role="alert">{error}</div>}
-        {!error&&<div className="nrw-viewport-top"><span>✦ NOVA STAY</span><span>3B SERBEST GEZİ · {spec.name} {kind === "suite" ? "46" : "46"}</span></div>}
+        {!error&&<div className="nrw-viewport-top"><span>✦ NOVA STAY</span><span>3B SERBEST GEZİ · {spec.name} · ÖZEL BANYOLU</span></div>}
         {!error&&<div className="nrw-hint"><span className="nrw-hint-icon">✥</span><span>Fareyle etrafına bak<br/>Oklarla veya tekerlekle odanın içinde yürü</span></div>}
         {!error&&<div className="nrw-walk-pad" role="group" aria-label="Oda içinde hareket">
           <Arrow direction="forward" extraClass="nrw-pad-up" label="İleri yürü" onPress={press} onRelease={release}>↑</Arrow>
@@ -678,6 +702,8 @@ export default function RoomWalkOther3D({room,onBack,onChoose,variant="standard"
           <Arrow direction="back" extraClass="nrw-pad-down" label="Geri yürü" onPress={press} onRelease={release}>↓</Arrow>
           <Arrow direction="right" extraClass="nrw-pad-right" label="Sağa yürü" onPress={press} onRelease={release}>→</Arrow>
         </div>}
+        {!error&&<button className="nrw-bathroom-control" type="button" disabled={loading} onClick={()=>engineRef.current?.toggleBathroomDoor()}>{doorOpen?"Banyo kapısını kapat":"Banyo kapısını aç"} · F</button>}
+        {!error&&doorMessage&&<div className="nrw-bathroom-feedback" role="status">{doorMessage}</div>}
         {!error&&<div className="nrw-viewpoint-label"><span className="nrw-dot"/><span>{positionName}</span><small>{metres.toFixed(1)} m yürüdünüz · {loaded}/{kind==="suite"?3:2} gerçek glTF model</small></div>}
       </div>
       <div className="nrw-free-controls">
